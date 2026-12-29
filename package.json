@@ -1,0 +1,28 @@
+{
+  "name": "luojia-campus",
+  "version": "1.0.0",
+  "author": "cuiyiming",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "raster": "asc software/raster.ts -o public/data/raster.wasm --runtime stub -O3 --noAssert",
+    "build": "tsc --noEmit && vite build",
+    "standalone": "tsc --noEmit && node tools/standalone.mjs",
+    "preview": "vite preview",
+    "test": "node --experimental-transform-types --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "three": "0.181.2"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/three": "0.181.0",
+    "assemblyscript": "0.28.21",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+release/
+.cache/
+.DS_Store
+*.local
+playwright-report/
+test-results/
+*.log
+__pycache__/
