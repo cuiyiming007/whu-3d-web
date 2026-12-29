@@ -3,7 +3,7 @@ import { overview, place, places, type Place } from './places.ts'
 import { type V2, RAD, clamp, lerp, smooth, TAU } from './world/math.ts'
 import type { WalkingSurface } from './world/walking.ts'
 import type { Relief } from './world/terrain.ts'
-import { libraryWalk, pathFrom, pierWalk, trailView } from './world/trails.ts'
+import { kunpengWalk, libraryWalk, pathFrom, pierWalk, terraceWalk, trailView } from './world/trails.ts'
 import type { Road } from './world/streets.ts'
 import { DECK, onPier } from './world/lingboPlan.ts'
 
@@ -234,12 +234,15 @@ export class Navigation {
   get arrival() {
     if(!this.walking||this.flying||this.autoWalk)return
     const id=this.selected?.id
+    const {x,z}=this.pose.eye
+    if(id==='dorm'&&Math.hypot(x,z-22)<.2)return {name:'老图书馆',next:place('library')}
     const route=pathFrom(id)
     if(!route)return
     const end=route.pts.at(-1)!
-    const {x,z}=this.pose.eye
     if(Math.hypot(x-end[0],z-end[1])>.2||this.onTrail)return
     switch(id){
+      case 'library':return {name:'樱顶'}
+      case 'kunpeng':return {name:'老斋舍',next:place('dorm')}
       case 'gate':return {name:'自强大道',next:place('ziqiang')}
       case 'ziqiang':return {name:'教五楼',next:place('quad')}
       case 'quad':return {name:'植物温室'}
@@ -263,8 +266,9 @@ export class Navigation {
       this.stopControls()
       this.selected=next
       const to=this.clonePose()
-      to.yaw=Math.atan2(to.eye.x-next.face[0],to.eye.z-next.face[1])
-      to.angle=-(next.pitch??3)*RAD
+      const [face,pitch]=next.id==='library'?trailView(terraceWalk,0):[next.face,next.pitch]
+      to.yaw=Math.atan2(to.eye.x-face[0],to.eye.z-face[1])
+      to.angle=-pitch*RAD
       this.autoWalk=true
       this.startFlight(to,Math.abs(heading(this.pose.yaw,to.yaw))>1?1270:340,0)
       return
@@ -284,7 +288,8 @@ export class Navigation {
     p.yaw+=heading(p.yaw,Math.atan2(x-target[0],z-target[1]))*ease
     p.angle=lerp(p.angle,-pitch*RAD,ease)
     p.fov=lerp(p.fov,64,ease)
-    const slow=route===libraryWalk?2.52*smooth(22,43,s)*(1-smooth(59,83,s)):
+    const slow=route===kunpengWalk?2.65*(1-smooth(27,39,s)):
+      route===terraceWalk?1.04:route===libraryWalk?2.52*smooth(22,43,s)*(1-smooth(59,83,s)):
       route===pierWalk?.82+.86*(1-smooth(0,8,s)):0
     const next=Math.min(route.length,s+dt*(4.5-slow-1.38*smooth(route.length-16,route.length,s)))
     const [a,b]=route.point(next)

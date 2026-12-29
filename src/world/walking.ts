@@ -1,6 +1,6 @@
-import { ADMIN, ADMIN_BASE, ARCHES, ATHLETICS, AVENUE, GATE, LIBRARY, MEMORIAL, PAVILION_BASE, SCIENCE, STAIR_BACK, STAIR_FRONT, avenueZ, customFootprints, stairHeight, type CampusData, type Relief } from './terrain.ts'
+import { ADMIN, ADMIN_BASE, ARCHES, ATHLETICS, AVENUE, DORM, GATE, LIBRARY, MEMORIAL, PAVILION_BASE, SCIENCE, STAIR_BACK, STAIR_FRONT, avenueZ, customFootprints, stairHeight, type CampusData, type Relief } from './terrain.ts'
 import { boundsOf, clamp, distToSegment, inside, type V2 } from './math.ts'
-import { COTTAGE_BASE, HOUSE_18_ID, HOUSE_19, HOUSE_19_ID, gatePiers, HANLIN } from './terrain.ts'
+import { COTTAGE_BASE, HOUSE_18_ID, HOUSE_19, HOUSE_19_ID, gatePiers, HANLIN, KUNPENG, DAIS, SQUARE_PAVING } from './terrain.ts'
 import { approachHeight, modernIds, newBuildingWalls, T4 } from './sites.ts'
 import { doors, house18 } from './collegeSites.ts'
 import { DECK, lingboFloor, nearLingbo, slideOnPier } from './lingboPlan.ts'
@@ -12,8 +12,10 @@ export class WalkingSurface {
   private grid=new Map<number,V2[][]>()
   private posts=new Map<number,number[]>()
   private pier:V2[][]
+  private square:V2[]
   constructor(private relief:Relief, data:CampusData) {
     this.pier=data.lingbo.deck
+    this.square=data.kunpeng.paving
     const mark=(poly:V2[])=>{
       const {l,r,n,s}=boundsOf(poly)
       for(let i=Math.floor((l-.45)/50);i<=Math.floor((r+.45)/50);i++)
@@ -34,6 +36,7 @@ export class WalkingSurface {
       this.obstacle(...house18.world(s*8.46,1.72),.43)
     }
     newBuildingWalls(mark)
+    for(const bed of data.kunpeng.beds)mark(bed)
     for(const d of Object.values(doors)){
       const w=d.width*.425
       mark([d.world(-w,-2),d.world(w,-2),d.world(w,d.glass),d.world(-w,d.glass)])
@@ -99,9 +102,14 @@ export class WalkingSurface {
     if(a<=106 && z>=STAIR_BACK-.1 && z<=STAIR_FRONT+.34){
       const gap=Math.min(...ARCHES.map(c=>Math.abs(x-c)))
       if(gap<=2.43)return stairHeight(z)
-      if(gap<=3.28&&z<57.03||gap<8.21&&z>=57.03||z>65.82)return null
-      if(Math.abs(x%54)>7.98&&Math.abs(x%54)<46.02&&
-        (z>38.35&&z<43.93||z>49.81&&z<60.18))return null
+      if(gap<3.71||a>104.28||z>DORM.parapetZ-DORM.capDepth/2-.26)return null
+      const side=Math.abs(z-DORM.towerZ)
+      if(gap<DORM.towerWidth/2+.43&&side<DORM.towerDepth/2+.43)return null
+      for(const bay of DORM.bays) {
+        if(Math.abs(x-bay)>DORM.wellWidth/2+.49)continue
+        for(const [back,front] of DORM.wells)if(z>back-.49&&z<front+.49)return null
+      }
+      if(gap<=DORM.baseWidth/2&&side<=DORM.baseDepth/2)return LIBRARY+DORM.step
       return LIBRARY+.05
     }
     if(a<107.7 && z> -44.5 && z<STAIR_BACK) {
@@ -163,6 +171,14 @@ export class WalkingSurface {
       if(Math.abs(v)<1.34&&gatePiers.some(d=>Math.abs(Math.abs(u)-d)<.73))return null
     }
     if(this.inBlock(x,z))return null
+    if(x> -243&&x< -181&&z>82&&z<139&&inside(this.square,x,z)){
+      const [u,v]=KUNPENG.local(x,z)
+      if(Math.abs(u)<1.17&&Math.abs(v)<1.11)return null
+      const floor=this.relief.meshHeight(x,z)+SQUARE_PAVING
+      if(Math.abs(u-DAIS.x)<DAIS.width/2&&v>DAIS.back)
+        return floor+DAIS.rise*clamp((DAIS.front+DAIS.run-v)/DAIS.run)
+      return floor
+    }
     const step=approachHeight(x,z)
     if(step!==undefined)return step
     // Stair landings in the historic ensemble follow explicit terrace levels.

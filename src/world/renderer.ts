@@ -14,6 +14,7 @@ import { colleges } from './colleges.ts'
 import { collegeGrounds } from './collegeGrounds.ts'
 import { stadiumAnnex, zall } from './stadium.ts'
 import { teachingBuildings } from './classrooms.ts'
+import { kunpengSquare } from './kunpeng.ts'
 import { conservatory, nursery } from './conservatory.ts'
 import { quadGround, quadVisitors } from './quad.ts'
 import { streets } from './streets.ts'
@@ -61,16 +62,18 @@ function sign(spec:Label) {
   mesh.updateMatrixWorld()
   // Rasterise the inscription only when it can be seen from this viewpoint.
   mesh.userData.paint=()=>{
-    cv.width=spec.words.length===1?192:spec.w<3?320:spec.w<6?512:1024
+    const lines=spec.words.split('\n')
+    cv.width=lines.length>1?128:spec.words.length===1?192:spec.w<3?320:spec.w<6?512:1024
     cv.height=Math.round(cv.width*spec.h/spec.w)
     const ctx=cv.getContext('2d',{willReadFrequently:true})!
     ctx.fillStyle=spec.background
     ctx.fillRect(0,0,cv.width,cv.height)
     ctx.fillStyle=spec.ink
-    ctx.font='bold '+Math.floor(cv.height*.75)+'px "Kaiti SC","KaiTi","STKaiti","Noto Serif CJK SC",serif'
+    const row=cv.height/lines.length
+    ctx.font='bold '+Math.floor(row*.75)+'px "Kaiti SC","KaiTi","STKaiti","Noto Serif CJK SC",serif'
     ctx.textAlign='center'
     ctx.textBaseline='middle'
-    ctx.fillText(spec.words,cv.width*.5,cv.height*.54,cv.width*.95)
+    lines.forEach((line,i)=>ctx.fillText(line,cv.width*.5,row*(i+.54),cv.width*.95))
     tex.needsUpdate=true
     mesh.userData.paint=undefined
   }
@@ -206,6 +209,7 @@ export class CampusRenderer {
     build('九一二操场',athleticField)
     for(const hall of otherHalls())this.add('其他校舍',hall,710,170)
     this.surface=new WalkingSurface(relief,data)
+    build('鲲鹏广场',m=>kunpengSquare(m,data,relief,this.surface),670,105)
     for(const m of collegeGrounds(relief,this.surface))this.add('院前广场',m,610,102)
     build('汉林广场',m=>gateSquare(m,data,relief,this.surface),734,132)
     for(const m of approach(data,relief,this.surface))this.add('自强大道',m,775,117)

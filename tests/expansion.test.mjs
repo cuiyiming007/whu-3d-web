@@ -20,7 +20,7 @@ const surface=new WalkingSurface(relief,data)
 
 test('四类地标互不重复，生科院只在院系的桂园片区',()=>{
   const categories=groups.map(([key])=>findPlaces(key,''))
-  assert.deepEqual(categories.map(c=>c.length),[15,7,6,26])
+  assert.deepEqual(categories.map(c=>c.length),[16,7,6,26])
   assert.equal(categories.flat().length,places.length)
   assert.deepEqual(new Set(categories.flat()),new Set(places))
   const biology=place('biology')

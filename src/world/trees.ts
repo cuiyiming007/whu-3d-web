@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { type CampusData, type Relief, ARCHES, GATE, ADMIN, AVENUE, HOUSE_19, LIBRARY, MEMORIAL, avenueZ } from './terrain.ts'
+import { type CampusData, type Relief, ARCHES, GATE, ADMIN, AVENUE, HOUSE_19, KUNPENG, LIBRARY, MEMORIAL, avenueZ } from './terrain.ts'
 import { Model, Skin } from './mesh.ts'
 import { clamp, inside, random, shade, TAU, type V2, type V3 } from './math.ts'
 import { Road, campusRoads } from './streets.ts'
@@ -348,7 +348,19 @@ export function plantTrees(data:CampusData,relief:Relief,plan:GroundPlan) {
     if(Math.abs(u)>9&&Math.abs(u+71)>5.1&&road-wall>9.68)
       add(...PIER.world(u,wall+.53),10.4+extra()*3.63,9.2+extra()*3,'green',PROMENADE)
   }
+  const beforeSquare=trees.length
+  const squareTrees:[number,number,number,number,Kind][]=[
+    [-6.2,10.36,9.4,8.2,'green'],[-6.55,-2.8,8.5,8.46,'cherry'],
+    [-3.72,-8.09,11.61,9.5,'green'],[.33,-7.58,8.2,8.6,'cherry'],
+    [7.22,2.34,7.4,6.9,'cherry'],[9.69,4.65,6.59,5.72,'green'],
+    [5.34,-6.3,8.5,7.67,'green'],[11.18,-4.81,9.82,8.86,'cherry'],
+  ]
+  for(const [u,v,h,w,kind] of squareTrees) {
+    const [x,z]=KUNPENG.world(u,v)
+    add(x,z,h,w,kind,relief.meshHeight(x,z)+.37)
+  }
   return trees.filter(({x,z},i)=>{
+    if(i<beforeSquare&&x> -243&&x< -181&&z>82&&z<139&&inside(data.kunpeng.paving,x,z))return false
     if(i<original&&nearLingbo(x,z)){
       const [u,v]=PIER.local(x,z)
       if(Math.abs(u)<=span&&v<bankAt(u).road+13)return false

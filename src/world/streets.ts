@@ -59,7 +59,7 @@ export class Road {
 // Sight lines at museum, library, teaching buildings and sports entrances.
 const gates:[string,number,number][]=[
   ['学府路',-141,279],['文体路',-111,202],['科技路',-284,473],['科技路',-249,399],
-  ['科技路',-212,322],['桂园路',-353,22],['思源路',-600,213],['梅园一路',84,379],
+  ['科技路',-212,322],['桂园路',-353,22],['桂园路',-215.8,116.8],['思源路',-600,213],['梅园一路',84,379],
   ['学府东路',-528,660],['人文路',303,205],['珞珈山路',-107,390],
   ['自强大道',-441,410],['自强大道',-549,544],['自强大道',-270,259],
 ]
@@ -73,6 +73,13 @@ export function campusRoads(data:CampusData) {
     if(name==='樱花大道'){
       if(pts[0][0]>260)pts=[...pts.filter(p=>p[0]>264),[264,93.08]]
       else pts=[[-112,89.62],...pts.filter(p=>p[0]<-112)]
+    }
+    // The generic carriageway width would run through the west bed of
+    // Kunpeng Square. Follow the bend outside the kerb up to the crossing.
+    if(name==='桂园路'){
+      const bend=pts.findIndex(([x,z])=>Math.hypot(x+210.1,z-123.2)<.3)
+      if(bend>0)pts=[...pts.slice(0,bend-1),[-203.6,133.1],[-211.3,124.73],[-217.4,119.54],
+        [-222.75,114.57],[-227.6,107.8],[-231.4,100.8],...pts.slice(bend+1)]
     }
     pts=pts.filter((p,j)=>!j||Math.hypot(p[0]-pts[j-1][0],p[1]-pts[j-1][1])>.01)
     if(pts.length<2)continue

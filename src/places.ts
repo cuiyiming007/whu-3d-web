@@ -1,6 +1,6 @@
 import { type V2, type V3 } from './world/math.ts'
 import { BIO, CENTRAL, MUSEUM, STADIUM, T1, T2, T3, T4, T5, T6, type Site } from './world/sites.ts'
-import { ADMIN, GATE, SCIENCE } from './world/terrain.ts'
+import { ADMIN, GATE, KUNPENG, SCIENCE } from './world/terrain.ts'
 import { schoolPlaces } from './schoolPlaces.ts'
 import { onPier, PIER } from './world/lingboPlan.ts'
 
@@ -43,7 +43,7 @@ export const places: Place[] = [
     eye:[-26,49,141],target:[5,32.5,63],pin:[0,47.5,62],walk:[0,90.3],face:[0,49],pitch:15,
   },{
     id:'library',title:'老图书馆',subtitle:'武汉大学校史馆',era:'1935 年',
-    text:'狮子山顶的图书馆平面呈“工”字。抬头看，十字相交的歇山顶上立着七环宝顶。转身向南，正是老斋舍中央的石阶。',
+    text:'狮子山顶的图书馆平面呈“工”字。抬头看，十字相交的歇山顶上立着七环宝顶。转身向南，沿石阶两旁的浅色石板路就能走到樱顶边缘。',
     eye:[22,58.5,61],target:[0,53.5,-9],pin:[0,74.4,-16],walk:[0,26.7],face:[0,-10],pitch:18,fov:39,
   },{
     id:'admin',title:'行政楼',subtitle:'原工学院',era:'1936 年',
@@ -157,6 +157,13 @@ export const places: Place[] = [
     ...view(T6,[26,28,59],[0,8,0],[0,30.5],18,21,39),walkFov:55,
   },
   ...schoolPlaces,
+  {
+    id:'kunpeng',title:'鲲鹏广场',subtitle:'桂园路 · 鲲鹏石雕',era:'1982 年',
+    aliases:'鲲鹏 鲲鹏像 鲲鹏雕塑 鲲鹏石雕 鲲鹏展翅 鯤鵬廣場',
+    text:'教二与宋卿体育馆之间，鲲与鹏合为一座石雕。走近台阶，碑文从右上方的「北冥深广」读起。绕到侧面，能看见长翼向上舒展。',
+    eye:[-224.15,29.44,115.2],target:[-203.35,19.95,110.18],pin:[KUNPENG.x,26.7,KUNPENG.z],fov:39,
+    walk:KUNPENG.world(3.88,12.26),face:[KUNPENG.x,KUNPENG.z],pitch:16,walkFov:61,
+  },
 ]
 export function place(id:string) {
   return places.find(p=>p.id===id)
@@ -166,7 +173,7 @@ export const groups=[['classic','经典地标'],['campus','校园新貌'],['clas
 export type PlaceGroup=typeof groups[number][0]
 const aliases:Record<string,string>={
   quad:'大草坪 大草地 教五草坪 珞珈大草坪 教五前的草坪',greenhouse:'珞珈广场温室 玻璃温室 植物园 教五温室 温室大棚',
-  gate:'正门 牌坊 武大校门 大门',ziqiang:'主路 主干道 进校门的路 自强路',
+  gate:'正门 牌坊 武大校门 大门',ziqiang:'主路 主干道 进校门的路 自强路',dorm:'樱顶 樱园 老斋舍屋顶',
   wanlin:'万林馆 万林博物馆 万林美术馆',central:'新图 总图 武汉大学图书馆',biology:'生科楼 生科院',
   zall:'新体育馆 体育中心',gym:'老体育馆',lake:'未名湖 中心湖',library:'老图',sakura:'樱花路',
 }

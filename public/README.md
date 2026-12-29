@@ -2,7 +2,7 @@
 
 **创作者　cuiyiming**　·　[进入三维校园](https://cuiyiming007.github.io/whu-3d-web/)　·　[查看完整源码和使用说明](https://github.com/cuiyiming007/whu-3d-web/tree/main)
 
-从[老斋舍](https://cuiyiming007.github.io/whu-3d-web/#dorm/walk)登上樱顶，在[凌波门栈桥](https://cuiyiming007.github.io/whu-3d-web/#lingbo/sunrise)看东湖日出，或打开[院系地图](https://cuiyiming007.github.io/whu-3d-web/#schools/west)寻找熟悉的教学楼。
+从[鲲鹏广场](https://cuiyiming007.github.io/whu-3d-web/#kunpeng/walk)沿樱花大道走到[老斋舍](https://cuiyiming007.github.io/whu-3d-web/#dorm/walk)，登上[樱顶](https://cuiyiming007.github.io/whu-3d-web/#dorm/terrace)俯瞰校园。也可以在[凌波门栈桥](https://cuiyiming007.github.io/whu-3d-web/#lingbo/sunrise)看东湖日出，或打开[院系地图](https://cuiyiming007.github.io/whu-3d-web/#schools/west)寻找熟悉的教学楼。
 
 ## 获取源码
 

@@ -6,6 +6,7 @@ import { Navigation } from '../src/navigation.ts'
 import { places, place, overview } from '../src/places.ts'
 import { WalkingSurface } from '../src/world/walking.ts'
 import { mountainPath, villaPath } from '../src/world/grounds.ts'
+import { terraceView } from '../src/world/trails.ts'
 import { HOUSE_19, MEMORIAL, PAVILION_BASE, villaIds } from '../src/world/terrain.ts'
 import { doors, house18 } from '../src/world/collegeSites.ts'
 import {
@@ -76,6 +77,26 @@ test('墙、天井、护栏与地图边界阻止穿越', () => {
   assert.equal(surface.floor(1900,1900), null)
   assert.equal(surface.floor(...ADMIN.world(0, 36.1)), null)
   assert.equal(surface.floor(...ADMIN.world(0, 0)), null)
+})
+
+test('樱顶四栋屋面可双向通行，能跨上门楼台基并沿南面女儿墙观景', () => {
+  for(const arch of ARCHES)for(const side of [-1,1]) {
+    const lane=arch+side*8.54, step=arch+side*7.3, center=arch+side*27
+    let p=walkTo([arch,27],[lane,29])
+    p=walkTo(p,[lane,65.72])
+    p=walkTo(p,[center,65.72])
+    assert.ok(surface.move(p,0,20)[1]<66)
+    p=walkTo(p,[step,65.72])
+    close(surface.floor(...p),LIBRARY+.22)
+    assert.equal(surface.floor(arch+side*5.9,62),null)
+    p=walkTo(p,[step,29])
+    walkTo(p,[arch,27])
+  }
+  for(const sign of [-1,1]) {
+    const p=walkTo([99*sign,30],[99*sign,65.72])
+    assert.ok(Math.abs(surface.move(p,15*sign,0)[0])<104.5)
+    for (const z of [40,54])for(const x of [27,81])assert.equal(surface.floor(sign*x,z),null)
+  }
 })
 
 test('树干碰撞跨越网格边缘，斜走可从旁边绕过', () => {
@@ -190,6 +211,14 @@ test('引导步行支持暂停，手动接管后可继续，低帧率也能到�
     close(nav.pose.eye.z, 22, .03)
     close(nav.pose.eye.y, LIBRARY + 1.75)
     assert.equal(nav.advance(time + 300), null)
+    assert.equal(nav.arrival.next.id,'library')
+    nav.toggleTrail()
+    for(let i=0;i<1700 && nav.autoWalk;i++)nav.advance(time += delay)
+    assert.equal(nav.autoWalk,false)
+    assert.equal(nav.arrival?.name,'樱顶')
+    close(nav.pose.eye.x,terraceView.walk[0],.06)
+    close(nav.pose.eye.z,terraceView.walk[1],.06)
+    assert.ok(nav.pose.angle>.32)
   }
 })
 

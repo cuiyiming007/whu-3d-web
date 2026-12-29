@@ -3,6 +3,7 @@ import { CampusMap } from './map.ts'
 import { type Navigation } from './navigation.ts'
 import { icon, illustration } from './icons.ts'
 import { streetAt } from './world/streets.ts'
+import { terraceView } from './world/trails.ts'
 import { place, places, findPlaces, groups, sunriseView, type Place, type PlaceGroup } from './places.ts'
 import type { CampusData } from './world/terrain.ts'
 import type { CampusRenderer } from './world/renderer.ts'
@@ -14,6 +15,7 @@ const tours=[
   ['ziqiang','自强大道到教五'],['lake','鉴湖到万林馆'],
   ['quad','教五草坪到温室'],['wanlin','万林馆到总馆'],
   ['lingbo','沿栈桥看东湖'],['sunrise','在栈桥看日出'],
+  ['kunpeng','鲲鹏广场到老斋舍'],['library','老图书馆到樱顶'],
 ]
 const shortcuts=[['overview','全景'],['dorm','老斋舍'],['library','老图书馆'],['admin','行政楼'],['mountain','珞珈山'],['wanlin','万林馆'],['more','全部']]
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
@@ -80,7 +82,7 @@ export class Interface {
   private hiddenInfo=false
   private season=0
   private time=0
-  private sunriseEntry=false
+  private entry?:'sunrise'|'terrace'
   private toastTimer?:number
   private modal=$<HTMLDialogElement>('modal')
   private pins=new Map<Place,HTMLButtonElement>()
@@ -119,13 +121,14 @@ export class Interface {
     if(id==='schools')return this.showModal('map',mode==='east'||mode==='middle'?mode:'west')
     this.closeModal()
     const p=place(id)
-    if(p?.id==='lingbo'&&mode==='sunrise')return this.walk(p,animate,true)
+    if(p?.id==='lingbo'&&mode==='sunrise'||p?.id==='dorm'&&mode==='terrace')return this.walk(p,animate,mode)
     if(p&&mode==='walk')this.walk(p,animate)
     else this.nav.visit(p,animate)
   }
   private link() {
     const id=this.nav.selected?.id
-    const walk=id==='lingbo'&&this.sunriseEntry&&this.time===2?'/sunrise':'/walk'
+    const walk=id==='lingbo'&&this.entry==='sunrise'&&this.time===2?'/sunrise':
+      id==='dorm'&&this.entry==='terrace'?'/terrace':'/walk'
     const url=id ? '#'+id+(this.nav.walking?walk:'') : location.href.split('#')[0]
     try {history.replaceState(null,'',url)} catch { /* standalone local file */ }
   }
@@ -184,7 +187,8 @@ export class Interface {
           <h2 class="${p.title.length>=8?'long-name':''}">${p.title}</h2>
           <div class="place-detail">
             <h3>${p.subtitle}</h3>
-            ${p.id==='lingbo'?`<button class="sunrise" data-action="sunrise">${icon('dusk',15)}看日出</button>`:''}
+            ${p.id==='lingbo'?`<button class="vantage sunrise" data-action="sunrise">${icon('dusk',15)}看日出</button>`:''}
+            ${p.id==='dorm'?`<button class="vantage" data-action="terrace">${icon('flower',15)}樱顶观景</button>`:''}
           </div>
           <span class="compact-era">${p.era.endsWith("年")?p.era:""}</span>
         </div>
@@ -227,7 +231,7 @@ export class Interface {
       <div class="guide-row"><i>${icon('walk')}</i><div><h3>步行漫游</h3>
         <p>拖动转头，用 W、A、S、D 或屏幕摇杆移动，按住 Shift 加速。双击地面可以往前走，遇到障碍会停下。</p></div></div>
       <div class="guide-row"><i>${icon('map')}</i><div><h3>推荐路线</h3>
-        <p>选一段开始步行，随时可暂停或自己走。从校门出发，沿自强大道到教五后，还能接着走到温室。</p>
+        <p>从鲲鹏广场经老斋舍登上樱顶，或从校门沿自强大道走到教五和温室。选一段开始步行，到站后可以继续下一段，也能随时停下自己走。</p>
         <div class="guide-routes">
           ${tours.map(([id,label])=>`<button class="guide-link" data-tour="${id}">${icon('tour',14)}${label}</button>`).join('')}
         </div></div></div>
@@ -300,15 +304,15 @@ export class Interface {
     render()
   }
 
-  private walk(p?:Place,animate=true,sunrise=false) {
+  private walk(p?:Place,animate=true,entry?:'sunrise'|'terrace') {
     this.closeModal()
-    this.sunriseEntry=sunrise
+    this.entry=entry
     if(p) {
       this.nav.visit(p,false)
       this.nav.advance(performance.now())
     }
-    if(sunrise)this.light(2)
-    this.nav.toggleWalk(p||this.active,animate,sunrise?sunriseView:undefined)
+    if(entry==='sunrise')this.light(2)
+    this.nav.toggleWalk(p||this.active,animate,entry==='sunrise'?sunriseView:entry==='terrace'?terraceView:undefined)
   }
   private choose(id:string) {
     if(id==='more')return this.showModal('map')
@@ -351,7 +355,8 @@ export class Interface {
       }
       if(action!=='weather')this.popover(false)
       if(id)return this.choose(id)
-      if(tour==='sunrise'||action==='sunrise')return this.walk(place('lingbo'),true,true)
+      if(tour==='sunrise'||action==='sunrise')return this.walk(place('lingbo'),true,'sunrise')
+      if(action==='terrace')return this.walk(place('dorm'),true,'terrace')
       if(tour) {
         this.walk(place(tour))
         return this.nav.toggleTrail()
@@ -452,7 +457,8 @@ export class Interface {
       const hint=innerWidth>760?'W A S D 移动　·　拖动转头':'摇杆移动　·　拖动转头'
       const street=streetAt(this.data,x,z)
       const arrival=this.nav.arrival
-      const name=arrival?.name??current?.title??(street||'校本部')
+      const roof=Math.abs(x)<105&&z>30.6&&z<66&&this.nav.pose.eye.y>40
+      const name=roof?'樱顶':arrival?.name??current?.title??(street||'校本部')
       const detail=street&&street!==name?street:hint
       const key=name+detail
       const trail=$('trail')

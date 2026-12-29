@@ -1,6 +1,6 @@
 import { Model, Skin } from './mesh.ts'
 import { band, bronze, light, stone, gray, plaster, jade, tile, wood, walnut, shadow, glass, bracketRow, facade, finial, line, railing, roof, sides, stairs, arch, windowBay } from './details.ts'
-import { AVENUE, LIBRARY, ARCHES, stepFront, RISER } from './terrain.ts'
+import { AVENUE, LIBRARY, ARCHES, DORM, stepFront, RISER } from './terrain.ts'
 import type { V3 } from './math.ts'
 
 function gallery(m:Model,side:number) {
@@ -77,15 +77,15 @@ function gateway(m:Model,x:number) {
         m.beam([s*2.72,i*19*RISER+.08,a],[s*2.72,(i+1)*19*RISER+.08,end],.115,band,4)
       }
     }
-    m.box(0,h,62,15.94,.22,9.73,band)
-    m.box(0,h+.22,62,12.18,3.68,8.26,plaster,Skin.stone,.87)
+    m.box(0,h,DORM.towerZ,DORM.baseWidth,DORM.step,DORM.baseDepth,band,Skin.paving)
+    m.box(0,h+DORM.step,DORM.towerZ,DORM.towerWidth,3.68,DORM.towerDepth,plaster,Skin.stone,.87)
     facadeTower(m,h)
     roof(m,0,h+4.3,62,15.65,11.23,3.55,{lift:1.12})
   })
 }
 
 function facadeTower(m:Model,h:number) {
-  m.at(0,h,62,0,()=>facade(m,12.18,8.26,(width,idx)=>{
+  m.at(0,h,DORM.towerZ,0,()=>facade(m,DORM.towerWidth,DORM.towerDepth,(width,idx)=>{
     if (idx%2===0) {
       line(5,9.36,x=>windowBay(m,x,.65,0,1.88,2.28,wood,3,3))
       line(6,11.64,x=>m.box(x,.26,.08,.26,3.43,.27,stone))
@@ -95,55 +95,72 @@ function facadeTower(m:Model,h:number) {
 }
 
 export function dormitories(m:Model) {
-  for(const x of [-81,-27,27,81]) m.at(x,AVENUE,0,0,()=>{
+  const w=DORM.wellWidth, wing=(48.35-w)/2
+  for(const x of DORM.bays) m.at(x,AVENUE,0,0,()=>{
     const y=LIBRARY-AVENUE
     // Uniform roof level, even though the base climbs the hillside.
     m.box(0,-.86,48.55,48.35,y-2.74,35.92,gray,Skin.stone,.75,true)
-    for(const [z,d] of [[34.68,8.19],[46.87,6.72],[63.12,6.77]])
-      m.box(0,y-3.6,z,48.35,3.6,d,stone,Skin.stone,.71,true)
+    const [[a,b],[c,d]]=DORM.wells
+    for(const [lo,hi] of [[30.59,a],[b,c],[d,66.51]]) {
+      m.box(0,y-3.6,(lo+hi)/2,48.35,3.6,hi-lo,stone,Skin.stone,.71,true)
+      m.slab(0,y+.045,(lo+hi)/2,48.34,hi-lo,0xe6d9bf,Skin.paving)
+    }
     for(const s of sides) {
-      m.box(s*21.33,y-3.6,48.5,5.63,3.6,35.79,stone,Skin.stone,.79,true)
-      m.box(s*19.47,-.5,61.26,9.4,y+.5,10.61,stone,Skin.stone,.75,true)
+      const center=s*(w+wing)/2
+      m.box(center,y-3.6,(a+d)/2,wing,3.6,d-a,stone,Skin.stone,.79,true)
+      m.slab(center,y+.045,(a+d)/2,wing,d-a,0xe6d9bf,Skin.paving)
+      // A continuous band of lighter flagstones leads past both wells and
+      // round the tower to the viewing edge above Cherry Blossom Avenue.
+      m.slab(s*18.46,y+.054,47.19,2.38,33.12,0xf3e4cd,Skin.paving)
+      for(const edge of sides)m.slab(s*18.46+edge*1.23,y+.058,47.19,.1,33.12,band)
+      m.box(s*19.47,-.5,61.26,9.4,y-3.1,10.61,stone,Skin.stone,.75,true)
       m.box(s*23.87,y,45.04,.46,.69,25.8,stone)
       m.box(s*23.87,y+.69,45.04,.57,.14,25.9,light)
       m.box(s*23.87,y+.78,45.04,.63,.14,25.9,tile)
       m.box(s*23.85,y-.22,44.96,.82,.21,26.1,band)
     }
-    m.box(0,-.3,62,34.5,15.09,9.38,0xcfc4ae,Skin.stone,.72,true)
+    m.box(0,-.3,(d+66.69)/2,34.5,15.09,66.69-d,0xcfc4ae,Skin.stone,.72,true)
     m.box(0,.0,66.66,37.64,1.19,.26,band,Skin.stone)
     m.box(0,1.18,66.68,37.66,.12,.44,light)
     // Two stepped light wells leave the corridor windows exposed at roof level.
-    for (const [rear,front] of [[38.79,43.49],[50.25,59.74]]) {
-      m.slab(0,y-3.52,(rear+front)/2,37.2,front-rear,0x706858)
+    for (const [rear,front] of DORM.wells) {
+      m.slab(0,y-3.52,(rear+front)/2,w,front-rear,0x938675,Skin.paving)
       for(const z of [rear,front]) {
         const back=z===rear
-        m.box(0,y,z,37.4,.39,.34,stone)
-        m.box(0,y+.39,z,37.62,.115,.49,light)
+        m.box(0,y,z,w+.2,.39,.34,stone)
+        m.box(0,y+.39,z,w+.42,.115,.49,light)
         m.at(0,y-3.51,z,back?0:Math.PI,()=>{
-          line(11,33.6,u=>windowBay(m,u,.78,.06,1.67,2.02,wood,3,3,false))
-          line(12,36.93,u=>m.box(u,.11,.12,.24,3.36,.23,band))
-          m.box(0,3.13,.11,37.41,.24,.33,light)
+          line(10,w-3.6,u=>windowBay(m,u,.78,.06,1.67,2.02,wood,3,3,false))
+          line(11,w-.27,u=>m.box(u,.11,.12,.24,3.36,.23,band))
+          m.box(0,3.13,.11,w+.21,.24,.33,light)
         })
       }
       for(const s of sides) {
-        m.box(s*18.54,y,(rear+front)/2,.35,.5,front-rear,stone)
-        m.box(s*18.54,y+.39,(rear+front)/2,.46,.115,front-rear+.28,light)
+        m.box(s*w/2,y,(rear+front)/2,.35,.5,front-rear,stone)
+        m.box(s*w/2,y+.39,(rear+front)/2,.46,.115,front-rear+.28,light)
       }
     }
     m.detail(()=>{
       const cloth=[0xe7cfaa,0x64899e,0xf5f1e4,0xbb7468,0xe5decd,0xb4cace]
-      line(8,33.7,(u,i)=>{
+      // Drying racks stand on the lower sun terrace, clear of the roof walk.
+      const floor=y-3.52
+      line(7,w-5,(u,i)=>{
         if((i+Math.floor(x/27))%3===0)return
-        for (const side of sides)m.column(u+1.78*side,y,60.43,.043,1.16,walnut,5)
-        m.beam([u-1.79,y+1.15,60.43],[u+1.79,y+1.15,60.43],.046,band,4)
+        for (const side of sides)m.column(u+1.78*side,floor,d-1.45,.043,1.56,walnut,5)
+        m.beam([u-1.79,floor+1.55,d-1.45],[u+1.79,floor+1.55,d-1.45],.046,band,4)
         line(i%2?3:4,2.7,(v,j)=>{
           const h=.55+.16*((i+j)%3)
-          m.wall(u+v,y+1.15-h,60.43,.67,h,cloth[(i+j+Math.abs(x/27))%6])
+          m.wall(u+v,floor+1.55-h,d-1.45,.67,h,cloth[(i+j+Math.abs(x/27))%6])
         })
       })
     })
-    m.box(0,y,66.45,48.44,.65,.44,stone)
-    m.box(0,y+.65,66.45,48.54,.14,.56,light)
+    m.box(0,y,DORM.parapetZ,48.44,.65,.31,stone,Skin.stone)
+    m.box(0,y+.65,DORM.parapetZ,48.54,.13,DORM.capDepth,0xc6baa6)
+    m.detail(()=>{
+      const length=48.54/28
+      line(28,48.54-length,(u,i)=>m.box(u,y+.78,DORM.parapetZ,length-.014,.017,
+        DORM.capDepth+.006,i%3===0?0xd8cebb:0xddd4c2))
+    })
     m.box(0,15.44,66.67,37.64,.57,.18,band)
     for(let i=0;i<4;i++) line(11,33.15,(u,j)=>{
       const f=i===3 ? 1.55 : 1.83
@@ -161,6 +178,8 @@ export function dormitories(m:Model) {
     if (Math.abs(x)>60) {
       const s=Math.sign(x)
       m.box(s*21.75,-.55,62.01,5.5,16.56,9.51,stone,Skin.stone,.78,true)
+      m.box(s*23.87,y,62.07,.46,.65,8.58,stone)
+      m.box(s*23.87,y+.65,62.07,.57,.14,8.58,light)
       m.at(24.2*s,0,48.5,s*Math.PI/2,()=>{
         line(9,31,(u,i)=>{
           for(let j=0;j<4;j++){
@@ -170,7 +189,6 @@ export function dormitories(m:Model) {
         })
       })
     }
-    m.slab(0,y+.045,34.65,48.34,8.1,0xe6d9bf,Skin.paving)
   })
   // All three stairways are accessible from both the roof terrace and the avenue.
   ARCHES.forEach(x=>gateway(m,x))

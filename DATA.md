@@ -21,6 +21,12 @@
 
 房屋及地貌采用近似尺寸。非重点建筑使用简化外壳，缺少楼层数据时按建筑大小估算。台基、建筑高度、屋脊、台阶、观景平台、山径、树木和步行动线经过艺术化处理。模型适合室外观赏与漫游，不适用于测绘、工程、文物修缮或现场指路。
 
+## 鲲鹏广场与樱顶
+
+- [鲲鹏广场](https://www.openstreetmap.org/way/1495639562)和[石雕位置](https://www.openstreetmap.org/node/13246670884)取自校园地图。[广场步行面](https://www.openstreetmap.org/relation/19755566)中的六个内环用于花坛和步行边界。广场铺装接到教二前坪，东侧沿[弯曲步道](https://www.openstreetmap.org/way/1444783636)通往樱花大道。依据[桂园路过街点](https://www.openstreetmap.org/node/13255223607)放置斑马线。为给花坛留出路缘，按模型道路宽度微调了这段弯道。
+- 参照[广场正面和台阶](https://www.flickr.com/photos/123113322@N02/13981011545/)、[石雕侧面](https://www.flickr.com/photos/kenvol/414408882/)、[双翼与石座](https://www.flickr.com/photos/lilingxiao/13923817259/)和[仰视照片](https://www.flickr.com/photos/higashimado/54332640161/)手工绘制截面，连接成鲲鹏的曲面。题字参照[碑文近照](https://www.flickr.com/photos/arret530/49659037/)，用浏览器字体竖排。石雕朝向、尺寸、石材色泽、树位与灯具为实景推估。
+- 对照[樱顶门楼及天井](https://www.flickr.com/photos/jonesshen/9454048841/)、[晒台](https://www.flickr.com/photos/jonesshen/9456856942/)和[屋面边墙](https://www.flickr.com/photos/jonesshen/9456825058/)调整老斋舍。门楼墙体、低台基、天井和屋面矮墙使用与模型对应的步行边界。天井宽度与铺地为方便漫游做了调整，便于从三道拱门两侧走到观景处。
+
 ## 凌波门栈桥与东湖
 
 - [凌波门栈桥](https://www.openstreetmap.org/relation/20291363) 位于[凌波门游泳池](https://www.openstreetmap.org/way/1289033500)。地图、三维桥面和步行边界共用 `campus.json` 的 `lingbo.deck` 外轮廓与两处开口。三处接岸口之间的跨度约 167 米，中桥从岸边到平台最远端约 60 米。旁边的[凌波门码头](https://www.openstreetmap.org/way/1485852927)另有位置。

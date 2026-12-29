@@ -1,4 +1,4 @@
-import { customFootprints, villaIds, type CampusData } from './world/terrain.ts'
+import { customFootprints, KUNPENG, villaIds, type CampusData } from './world/terrain.ts'
 import { mountainPath, villaPath } from './world/grounds.ts'
 import { TAU, type V2 } from './world/math.ts'
 import { type Navigation } from './navigation.ts'
@@ -94,6 +94,9 @@ export class CampusMap {
         pen.stroke()
       }
     }
+    outline(data.kunpeng.paving)
+    pen.fillStyle='#f6efda'
+    pen.fill()
     for(const [w,p] of data.roads) {
       if(w<2)continue
       outline(p)
@@ -116,11 +119,15 @@ export class CampusMap {
     pen.lineWidth=2.35
     pen.stroke()
     pen.fill('evenodd')
-    for(const bed of [garden.motto,...garden.beds,garden.traffic_island,...garden.islands.map(([p])=>p)]){
+    for(const bed of [...data.kunpeng.beds,garden.motto,...garden.beds,garden.traffic_island,...garden.islands.map(([p])=>p)]){
       outline(bed)
       pen.fillStyle='#809f6a'
       pen.fill()
     }
+    pen.fillStyle='#447473'
+    pen.beginPath()
+    pen.arc(KUNPENG.x,KUNPENG.z,3.32,0,TAU)
+    pen.fill()
     for(const path of [mountainPath,villaPath]){
       outline(path)
       pen.lineWidth=5
@@ -205,7 +212,7 @@ export class CampusMap {
     const callouts:Record<string,V2>={
       dorm:[43,42],library:[45,19],admin:[61,57],sakura:[52,46],science:[65,31],
       gym:[31,48],arts:[56,23],law:[35,29],field:[63,44],
-      tower:[90,64],villas:[88,82],pavilion:[34,60],lingbo:[92,13],
+      tower:[90,64],villas:[88,82],pavilion:[34,60],lingbo:[92,13],kunpeng:[32,38],
       wanlin:[51,58],lake:[42,41],central:[49,76],zall:[12,48],ziqiang:[18,68],
       quad:[36,78],greenhouse:[32,61],
       teaching1:[59,57],teaching2:[40,34],teaching3:[23,28],teaching4:[47,54],

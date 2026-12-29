@@ -162,6 +162,13 @@ campus_map['lingbo'] = dict(
     beach=shape(1485837534),
     rope=shape(1485837531),
 )
+# The pedestrian relation runs right to the door of No. 2. Use the named
+# square's edge so its paving meets the existing forecourt below the steps.
+kunpeng = next(r for r, _ in rels if r.get('id') == '19755566')
+campus_map['kunpeng'] = dict(
+    paving=shape(1495639562),
+    beds=[shape(m.get('ref')) for m in kunpeng.findall("member[@role='inner']")],
+)
 campus_map['garden'] = dict(
     lawn=points(quad.exterior, .25)[:-1],
     forecourt=points(outline("汉林广场"), .1)[:-1],

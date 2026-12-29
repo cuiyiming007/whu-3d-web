@@ -101,7 +101,8 @@ def run(page):
     select('[data-action=prev]')
     select('[data-place=more]')
     expect(page.locator('#modal')).to_be_visible()
-    assert page.locator('.map-site').count() == 15
+    assert page.locator('.map-site').count() == 16
+    expect(page.locator('.map-pin[data-place=kunpeng]')).to_have_text('55')
     expect(page.locator('.map-pin[data-place=arts]')).to_have_text('9')
     expect(page.locator('.map-pin[data-place=law]')).to_have_text('10')
     capture('map')
@@ -222,6 +223,7 @@ def run(page):
                         ('叉院','aais'),('杜伦学院','durham'),('国家卓越工程师学院','advanced'),
                         ('国学院','guoxue'),('弘毅学堂','hongyi'),
                         ('东湖','lingbo'),('凌波门','lingbo'),('栈桥','lingbo'),
+                        ('鲲鹏','kunpeng'),('鲲鹏雕塑','kunpeng'),('樱顶','dorm'),
                         ('牌坊','gate'),('鉴湖','lake')]:
         search.fill(query)
         expect(page.locator('.map-site')).to_have_count(1)
@@ -241,7 +243,31 @@ def run(page):
     capture('central')
     report('New campus, classroom numbers, search and waterfront walk')
 
+    select('[data-place=more]')
+    select('[data-group=classic]')
+    select('.map-pin[data-place=kunpeng]')
+    expect(page.locator('#card h2')).to_have_text('鲲鹏广场')
+    assert page.url.endswith('#kunpeng')
+    capture('kunpeng')
+    select('#card [data-action=walk]')
+    assert page.url.endswith('#kunpeng/walk')
+    expect(page.locator('#trail')).to_have_text('沿樱花大道到老斋舍')
+    capture('kunpeng-walk')
+    if args.tour:
+        select('#trail')
+        expect(page.locator('#trail')).to_have_text('自动走到老图书馆',timeout=180000)
+        expect(page.locator('#walk-guide b')).to_have_text('老斋舍')
+    select('#walk')
+    report('Kunpeng Square and the avenue to the dormitories')
+
     select('.shortcut[data-place=dorm]')
+    fits('#card [data-action=terrace]')
+    select('#card [data-action=terrace]')
+    assert page.url.endswith('#dorm/terrace')
+    expect(page.locator('#walk-guide b')).to_have_text('樱顶')
+    capture('terrace')
+    select('#walk')
+    assert page.url.endswith('#dorm')
     select('#card [data-action=walk]')
     assert page.url.endswith('#dorm/walk')
     fits('#stick')
@@ -269,10 +295,15 @@ def run(page):
     expect(page.locator('#trail')).to_have_attribute('aria-pressed','false')
     if args.tour:
         select('#trail')
-        page.locator('#trail').wait_for(state='hidden',timeout=80000)
+        expect(page.locator('#trail')).to_have_text('走到樱顶观景',timeout=80000)
         stable()
         expect(page.locator('#walk-guide b')).to_have_text('老图书馆')
         capture('summit')
+        select('#trail')
+        page.locator('#trail').wait_for(state='hidden',timeout=80000)
+        stable()
+        expect(page.locator('#walk-guide b')).to_have_text('樱顶')
+        capture('terrace-arrival')
     select('#walk')
     assert page.url.endswith('#dorm')
     report('Street level, touch stick or keyboard, pause and return to aerial view')

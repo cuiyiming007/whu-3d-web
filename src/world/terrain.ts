@@ -13,6 +13,7 @@ export interface CampusData {
   roads: [number, V2[]][]
   avenues: [number, string, boolean][]
   lingbo: { deck: V2[][], beach: V2[], rope: V2[] }
+  kunpeng: { paving: V2[], beds: V2[][] }
   garden: {
     lawn:V2[], forecourt:V2[], motto:V2[], islands:[V2[],V2[]][],
     paths:[number,GardenWalk][], plazas:V2[][], beds:V2[][], yard:V2[], plots:V2[][],
@@ -28,6 +29,10 @@ export const GATE = new Frame(-678.75, 604, -1.1)
 export const HANLIN = new Frame(-645.325,588.775,-1.126)
 export const gatePiers=[3.61,6.91]
 export const MEMORIAL = new Frame(-286, 289)
+// The monument looks down the long walk parallel to Classroom Building 2.
+export const KUNPENG = new Frame(-202.4,110.5,-Math.PI/2-.322)
+export const SQUARE_LEVEL=15.55, SQUARE_PAVING=.094
+export const DAIS={x:-.55,width:3.23,back:-1.77,front:1.65,run:1.36,rise:.6,count:4}
 export const HOUSE_18_ID = house18.blocks[0]
 export const HOUSE_19 = new Frame(661.25,773.9,Math.atan(1.6/19.2))
 export const HOUSE_19_ID = '1037341275'
@@ -48,6 +53,13 @@ export const villaIds = new Set([
 ])
 export const LIBRARY = 39, AVENUE = 23, ATHLETICS = 18, ADMIN_BASE = 28
 export const ARCHES = [-54, 0, 54]
+// The gatehouses sit on a shallow stone step. The two light wells in
+// each dormitory leave continuous roof walks beside the stair parapets.
+export const DORM = {
+  bays:[-81,-27,27,81], wellWidth:33.6, wells:[[38.79,43.49],[50.25,59.74]],
+  towerZ:62, towerWidth:12.18, towerDepth:8.26,
+  baseWidth:15.94, baseDepth:9.73, step:.22, parapetZ:66.45, capDepth:.39,
+} as const
 export const STAIR_FRONT = 66.6, STAIR_BACK = 30.6
 export const TREAD = .312, RISER = (LIBRARY - AVENUE) / 95
 export const LANDING = (STAIR_FRONT - STAIR_BACK - 95 * TREAD) / 4
@@ -162,6 +174,8 @@ export class Relief {
       y = patch(y, floor, Math.max(Math.abs(x)-108, -44-z, z-88), 34)
     }
     y=gradeColleges(x,z,gradeCampus(x,z,y))
+    if(x> -218&&x< -187&&z>95&&z<126)
+      y=patch(y,SQUARE_LEVEL,Math.hypot(x-KUNPENG.x,z-KUNPENG.z)-8.4,6.6)
     if(x< -255&&z>256)y=patch(y,PAVILION_BASE,Math.hypot(x+286,z-289)-8,15)
     return y
   }

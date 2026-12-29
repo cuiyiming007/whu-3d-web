@@ -99,8 +99,8 @@ button svg { flex-shrink:0; display:block }
 .card h2,.dialog-title h2 { font-family:'Noto Serif CJK SC','Songti SC',serif; letter-spacing:.06em; font-size:26px; margin:12px 0 4px; line-height:1.35 }
 .card h3 { margin:0; font-weight:550; font-size:13px; color:#487567; letter-spacing:.085em }
 .place-detail { display:flex; align-items:center; gap:9px }
-.card .sunrise { margin:-5px 0; padding:5px 9px; gap:4px; border-radius:16px; background:#fae9cd; color:#814217; font-size:12px }
-.card .sunrise:hover { background:#f8dab0 }
+.card .vantage { margin:-5px 0; padding:5px 9px; gap:4px; border-radius:16px; background:#fae9cd; color:#814217; font-size:12px }
+.card .vantage:hover { background:#f8dab0 }
 .card p,.help-dialog p { font-size:14px; line-height:1.85; color:#425852; margin:14px 0 18px; text-align:justify }
 .card-actions { gap:7px; border-top:1px solid #d7dbcb; padding-top:15px; white-space:nowrap }
 .card-actions button { flex:none }
@@ -276,7 +276,7 @@ noscript { position:absolute; top:0; left:0; z-index:24; padding:20px; backgroun
   .top-tools { gap:5px }
   .top-tools #full { display:none }
   .card h3 { font-size:11px }
-  .place-detail:has(.sunrise) h3 { display:none }
+  .place-detail:has(.vantage) h3 { display:none }
   .card p { font-size:12px }
   .card-actions { gap:6px }
   .map-site { gap:6px; padding:0 7px; font-size:12px }
@@ -311,9 +311,9 @@ noscript { position:absolute; top:0; left:0; z-index:24; padding:20px; backgroun
   .card-header { top:11px; right:15px }
   .card h2 { font-size:18px }
   .card h3 { display:none }
-  .place-detail:not(:has(.sunrise)) { display:none }
-  .card .sunrise { padding:5px 6px }
-  .card .sunrise svg { display:none }
+  .place-detail:not(:has(.vantage)) { display:none }
+  .card .vantage { padding:5px 6px }
+  .card .vantage svg { display:none }
   .compact-era { display:inline; margin-left:8px; font-size:11px; color:#846848 }
   .card p { font-size:12px; line-height:1.55; margin:5px 0 7px }
   .card-actions { padding-top:7px; gap:4px }
