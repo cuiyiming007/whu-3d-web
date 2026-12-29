@@ -36,9 +36,11 @@
 
 ## 启动和交付
 
-使用带 npm 的 Node.js 22.13 或更高版本，建议 Node.js 24。在仓库根目录安装锁定版本的依赖。
+源码位于 `main` 分支。使用带 npm 的 Node.js 22.13 或更高版本，建议 Node.js 24。
 
 ```sh
+git clone --branch main https://github.com/cuiyiming007/whu-3d-web.git
+cd whu-3d-web
 npm ci
 npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
 ```
