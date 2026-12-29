@@ -112,7 +112,9 @@ npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
 
 ## GitHub Pages
 
-[发布工作流](.github/workflows/pages.yml) 监听 `main` 的推送，使用 Node.js 24 安装锁定的依赖，编译 WebAssembly，运行测试和 TypeScript 检查，最后把 `dist/` 交给 GitHub Pages。部署任务只在构建成功后运行。仓库的 Pages 发布源应设为 GitHub Actions。需要重发时可从 Actions 页面手动运行同一工作流。
+在 `main` 分支修改源码。每次推送都会触发[发布工作流](.github/workflows/pages.yml)，使用 Node.js 24 安装锁定的依赖，编译 WebAssembly，运行测试、TypeScript 检查和生产构建。检查通过后，工作流将 `dist/` 发布到 `gh-pages` 分支，并核对[线上版本](https://cuiyiming007.github.io/whu-3d-web/version.json)中的提交号。
+
+GitHub Pages 的发布源为 `gh-pages` 分支的根目录。该分支的网页由工作流维护。构建失败时保留已发布版本。可在 [Actions](https://github.com/cuiyiming007/whu-3d-web/actions/workflows/pages.yml) 查看记录或重新运行最近一次发布。
 
 ## 模型及代码
 
