@@ -303,7 +303,7 @@ export class Interface {
         <div class="map-layout"><div class="sheet-wrap"><div class="sheet" id="sheet"></div></div><div class="sites" id="sites" aria-live="polite"></div></div>
         <div class="map-tip"><span>点选地标或地图上的任意位置。</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a></div>`:
       `<div class="guide-row"><i>${icon('sky')}</i><div><h3>俯瞰校园</h3>
-        <p>拖动旋转，滚轮缩放，右键拖动平移。触屏上用双指缩放或平移，双击地面拉近视角。</p></div></div>
+        <p>拖动旋转，滚轮缩放，右键拖动平移。触屏上用双指缩放或平移。双击建筑或地面，把视角中心移到点选处。</p></div></div>
       <div class="guide-row"><i>${icon('walk')}</i><div><h3>步行漫游</h3>
         <p>拖动转头，用 W、A、S、D 或屏幕摇杆移动，按住 Shift 加速。双击地面可以往前走，遇到障碍会停下。</p></div></div>
       <div class="guide-row"><i>${icon('map')}</i><div><h3>推荐路线</h3>

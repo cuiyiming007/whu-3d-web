@@ -3,6 +3,8 @@ import { overview, place, places, type DetailView, type Place } from './places.t
 import { type V2, type V3, RAD, clamp, lerp, smooth, TAU } from './world/math.ts'
 import type { WalkingSurface } from './world/walking.ts'
 import type { Relief } from './world/terrain.ts'
+import type { Chunk } from './world/mesh.ts'
+import { pickSurface } from './world/picking.ts'
 import { enlaiWalk, kunpengWalk, libraryWalk, pathFrom, pierWalk, scienceWalk, terraceWalk, trailView } from './world/trails.ts'
 import type { Road } from './world/streets.ts'
 import { DECK, onPier } from './world/lingboPlan.ts'
@@ -14,6 +16,7 @@ type Pose = {
 }
 type Flight = { start:number,duration:number,from:Pose,to:Pose,arc:number }
 const vec=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
+const aerialReach=2400
 const keyCodes=['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight']
 const heading=(from:number,to:number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
 
@@ -262,7 +265,7 @@ export class Navigation {
     const duration=nearby?720:clamp(860+distance*1.17,1010,1820)
     this.startFlight(to,animated&&distance>.01?duration:0,insidePavilion?0:nearby?distance*.085:undefined)
   }
-  locate(x:number,z:number,range=185) {
+  locate(x:number,z:number,range=185,height=this.relief.height(x,z)+5) {
     this.walking=false
     this.detail=undefined
     this.selected=undefined
@@ -270,7 +273,7 @@ export class Navigation {
     this.preset=false
     this.stopControls()
     const yaw=this.pose.yaw,angle=.76
-    const center=vec(x,this.relief.height(x,z)+5,z)
+    const center=vec(x,height,z)
     this.startFlight({eye:center.addScaledVector(this.back(yaw,angle),range),range,angle,yaw,fov:39})
   }
   toggleWalk(point?:Place,animated=true,start?:DetailView['start']) {
@@ -517,17 +520,15 @@ export class Navigation {
     this.dirty=true
     this.apply()
   }
-  private onGround(x:number,y:number) {
-    const cam=this.camera
-    const dir=vec(2*x/innerWidth-1,1-2*y/innerHeight,.3).unproject(cam).sub(cam.position).normalize()
+  private onGround(ray:T.Ray) {
     const point=vec(0,0,0)
-    for(let d=1;d<(this.walking?98:2400);d+=Math.max(.4,d*.03)){
-      point.copy(cam.position).addScaledVector(dir,d)
+    for(let d=1;d<(this.walking?98:aerialReach);d+=Math.max(.4,d*.03)){
+      ray.at(d,point)
       const h=this.surface.floor(point.x,point.z)??this.relief.height(point.x,point.z)
       if(point.y<=h+.08)return point
     }
   }
-  bind(canvas:HTMLCanvasElement) {
+  bind(canvas:HTMLCanvasElement,chunks:readonly Chunk[]) {
     canvas.addEventListener('contextmenu',e=>e.preventDefault())
     canvas.addEventListener('wheel',e=>{
       e.preventDefault()
@@ -535,10 +536,18 @@ export class Navigation {
     },{passive:false})
     canvas.addEventListener('dblclick',e=>{
       if(!this.enabled||this.flying)return
-      const p=this.onGround(e.clientX,e.clientY)
-      if(!p)return
-      if(this.walking)this.goal=[p.x,p.z]
-      else this.locate(p.x,p.z,Math.max(49,this.pose.range*.54))
+      const {left,top,width,height}=canvas.getBoundingClientRect()
+      const dir=vec(2*(e.clientX-left)/width-1,1-2*(e.clientY-top)/height,.3)
+        .unproject(this.camera).sub(this.camera.position).normalize()
+      const ray=new T.Ray(this.camera.position,dir)
+      if(this.walking){
+        const p=this.onGround(ray)
+        if(p)this.goal=[p.x,p.z]
+        return
+      }
+      const hit=pickSurface(ray,this.camera,chunks,aerialReach)
+      const p=hit?.point??this.onGround(ray)
+      if(p)this.locate(p.x,p.z,Math.max(49,this.pose.range*.54),hit?.ground?undefined:hit?.point.y)
     })
     canvas.addEventListener('pointerdown',e=>{
       if(!this.enabled||this.flying)return

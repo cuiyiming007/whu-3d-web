@@ -32,7 +32,7 @@ async function start(){
   const canvas=document.querySelector<HTMLCanvasElement>('#campus')!
   const world=new CampusRenderer(canvas,data,relief,wasm)
   const nav=new Navigation(world.camera,relief,world.surface)
-  nav.bind(canvas)
+  nav.bind(canvas,world.chunks)
   const ui=new Interface(nav,world,data)
   if(import.meta.env.DEV) Object.assign(window,{world,nav})
   let resized=false
