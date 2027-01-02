@@ -1,11 +1,18 @@
 import { Model, Skin } from './mesh.ts'
-import { modernIds } from './sites.ts'
-import { collegeIds } from './collegeSites.ts'
-import { xs, zs } from './terrain.ts'
+import { middleRoad } from './middleLanePlan.ts'
+import { atSquareBend, squareWidths, streetPlan } from './streetPlan.ts'
+import { upperRoad } from './villaLanePlan.ts'
+import { sidePath } from './enlaiPlan.ts'
+import { ShapeUtils, Vector2 } from 'three'
+import { faculties } from './collegeSites.ts'
+import { clockAxis, well } from './humanitiesPlan.ts'
+import { besideRect, pave } from './pavement.ts'
+import { cell, TOWER, xs, zs } from './terrain.ts'
 import type { WalkingSurface } from './walking.ts'
-import { boundsOf, random, shade, type V2, type V3 } from './math.ts'
-import { ADMIN, AVENUE, GATE, LIBRARY, Relief, avenueZ, customFootprints, villaIds, type CampusData } from './terrain.ts'
-import { band, light, railing, sides, stone } from './details.ts'
+import { boundsOf, random, type V2, type V3 } from './math.ts'
+import { ADMIN, AVENUE, GATE, LIBRARY, Relief, avenueZ, type CampusData } from './terrain.ts'
+import { mountainPath } from './summitPlan.ts'
+import { band, light, sides, stone } from './details.ts'
 
 // A plan texture keeps the many footpaths attached to the relief, even at crossroads.
 export class GroundPlan {
@@ -58,15 +65,24 @@ export class GroundPlan {
     for(const [name,pts] of data.grounds) {
       if(name==='九一二操场'||name==='落英湖')continue
       path(pts)
-      ctx.fillStyle=({soccer:'#91af65',basketball:'#bd937a',tennis:'#70a093',volleyball:'#c89470',plaza:'#dbcdb6',桂园操场:'#c6866b',梅园小操场:'#bd9974'} as Record<string,string>)[name] ?? '#b59976'
+      ctx.fillStyle=({soccer:'#91af65',basketball:'#bd937a',tennis:'#70a093',volleyball:'#c89470',plaza:'#dbcdb6',桂园操场:'#568e83',梅园小操场:'#bd9974'} as Record<string,string>)[name] ?? '#b59976'
       ctx.fill()
     }
     const paths=new Set(g.paths.map(([i])=>i))
     for (const pass of [0,1]) for (const [i,[width,pts]] of data.roads.entries()) {
       if(paths.has(i))continue
-      path(pts)
-      ctx.lineWidth=width+(pass ? 0 : 1.6)
+      const line=streetPlan(middleRoad(upperRoad(pts))),pad=pass?0:1.6
       ctx.strokeStyle=pass ? (width<4?'#e3d4b6':width>6?'#aaa99b':'#c5bca9') : (width<4?'#b3b07e':'#dfd2b7')
+      if(atSquareBend(line)){
+        // Keep the distant ground texture under the narrowing stone lane.
+        for(let j=1;j<squareWidths.length;j++){
+          path([line[j-1],line[j]])
+          ctx.lineWidth=2*Math.min(squareWidths[j-1],squareWidths[j])+pad
+          ctx.stroke()
+        }
+        path(line.slice(squareWidths.length-1))
+      }else path(line)
+      ctx.lineWidth=width+pad
       ctx.stroke()
     }
     for(const [area,color] of [[g.forecourt,'#c5beb2'],[g.yard,'#d6c7ac']] as const) {
@@ -79,11 +95,16 @@ export class GroundPlan {
       ctx.fillStyle='#718c46'
       ctx.fill()
     }
-    for (const [, ,pts] of data.buildings) {
+    for (const [id, ,pts] of data.buildings) {
       path(pts)
       ctx.closePath()
+      for(const hole of data.courts[id]??[]){
+        ctx.moveTo(...hole[0])
+        for(const pt of hole)ctx.lineTo(...pt)
+        ctx.closePath()
+      }
       ctx.fillStyle='#a0967e'
-      ctx.fill()
+      ctx.fill('evenodd')
       ctx.lineWidth=4
       ctx.strokeStyle='#837b5a'
       ctx.stroke()
@@ -92,15 +113,22 @@ export class GroundPlan {
     ctx.fillRect(-108,-43,216,76)
     ctx.fillRect(-108,67,216,8)
     ctx.fillRect(152,30,136,34)
-    for (const [x,z] of [[468,721],[679,721]]) {
-      ctx.beginPath()
-      ctx.arc(x,z,11,0,Math.PI*2)
-      ctx.fill()
-    }
+    ctx.beginPath()
+    ctx.arc(468,721,3.8,0,Math.PI*2)
+    ctx.fill()
+    const forest=ctx.createRadialGradient(TOWER.x,TOWER.z,5.82,TOWER.x,TOWER.z,8.67)
+    forest.addColorStop(0,'#95805a')
+    forest.addColorStop(.46,'#a98f67')
+    forest.addColorStop(1,'#887d4e00')
+    ctx.fillStyle=forest
+    ctx.beginPath()
+    ctx.arc(TOWER.x,TOWER.z,8.67,0,Math.PI*2)
+    ctx.fill()
     // An interpretive walk from the ridge to the water tower and the houses.
     ctx.lineWidth=3.6
     ctx.strokeStyle='#d4bd98'
-    for(const pts of [mountainPath,villaPath]) {
+    const towerPath:V2[]=[[676,725],[675.41,729],[675,731]]
+    for(const pts of [mountainPath,villaPath,towerPath]) {
       path(pts)
       ctx.stroke()
     }
@@ -111,17 +139,36 @@ export class GroundPlan {
     this.ctx.drawImage(this.softShadow,x-r,z-r,r*2,r*2)
   }
 }
-export const mountainPath:V2[]=[[454,739],[468,721],[492,701],[533,692],[555,698],[586,711],[609,708],[650,714],[666,725],[679,733],[706,731],[731,754]]
-export const villaPath:V2[]=[[679,733],[675,742.3],[680,757],[681.7,782.7],[676,787],[663,789],[661.9,780]]
+export { mountainPath }
+export const villaPath:V2[]=[[679,733],[675,742.3],[680,757],...sidePath,[661.9,780]]
 
 /** Split the relief into frustum-cullable tiles. Adjacent tiles use the same
  * sampled vertices, including on the denser bands around the two summits. */
-export function* terrainTiles(relief:Relief,includeWater:boolean) {
+export function* terrainTiles(relief:Relief,includeWater:boolean,data:Pick<CampusData,'moon'|'grounds'>) {
+  const jian=data.grounds.find(([name])=>name==='落英湖')![1].slice(0,-1)
+  // Carve along grid lines, then triangulate only the dry area between
+  // each opening and the actual bank. No cell may bridge a narrow inlet.
+  const gaps=[data.moon.bank,jian].map(bank=>{
+    const {l,r,n,s}=boundsOf(bank)
+    return {bank,left:cell(xs,l),right:cell(xs,r)+1,back:cell(zs,n),front:cell(zs,s)+1}
+  })
+  const vec=(p:V2)=>new Vector2(...p)
+  for(const {bank,left,right,back,front} of gaps) {
+    const m=new Model()
+    const frame:V2[]=[[xs[left],zs[back]],[xs[left],zs[front]],[xs[right],zs[front]],[xs[right],zs[back]]]
+    const points=[...frame,...bank]
+    for(const f of ShapeUtils.triangulateShape(frame.map(vec),[bank.map(vec)])){
+      pave(m,relief,f.map(i=>points[i]),0,0xffffff,Skin.terrain)
+    }
+    yield m
+  }
+  const court=faculties.humanities
   const row=xs.length
   const heights=relief.heights
   const step=36
   for(let v=0;v<zs.length-1;v+=step) for(let u=0;u<row-1;u+=step) {
     const m=new Model()
+    const infill:V2[][]=[]
     const cols=Math.min(step+1,row-u)
     for(let j=v;j<=Math.min(v+step,zs.length-1);j++) {
       const z=zs[j]
@@ -132,14 +179,28 @@ export function* terrainTiles(relief:Relief,includeWater:boolean) {
         const dx=(heights[j*row+l]-heights[j*row+r])/(xs[r]-xs[l])
         const dz=(heights[b*row+i]-heights[a*row+i])/(zs[a]-zs[b])
         const scale=1/Math.hypot(dx,1,dz)
-        m.vertex([x,heights[k],z],[dx*scale,scale,dz*scale],0xffffff,Skin.lawn,x,z)
+        m.vertex([x,heights[k],z],[dx*scale,scale,dz*scale],0xffffff,Skin.terrain,x,z)
         if(i>u&&j>v) {
+          if(gaps.some(g=>i>g.left&&i<=g.right&&j>g.back&&j<=g.front))continue
           const index=(j-v)*cols+i-u, prior=index-cols
+          // Two below-grade courts face the 9·12 field. Trim just the
+          // intersecting cells, preserving the driveway and the road above.
+          if(Math.abs(x-court.x)<52&&Math.abs(z-court.z)<46){
+            const [a,b]=court.local(x-2.5,z-2.5),d=Math.abs(a-clockAxis)
+            if(d>well.l-3.6&&d<well.r+3.6&&b>well.b-3.6&&b<well.f+3.6){
+              const pts:V2[]=[[xs[i-1],zs[j-1]],[xs[i-1],z],[x,z],[x,zs[j-1]]]
+              const plan=pts.map(p=>court.local(...p)),s=a<clockAxis?-1:1
+              for(const p of besideRect(plan,clockAxis+s*(s<0?well.r:well.l),clockAxis+s*(s<0?well.l:well.r),well.b,well.f))
+                infill.push(p.map(q=>court.world(...q)))
+              continue
+            }
+          }
           m.face(prior-1,index-1,prior)
           m.face(index-1,index,prior)
         }
       }
     }
+    for(const p of infill)pave(m,relief,p,0,0xffffff,Skin.terrain)
     yield m
   }
   if(includeWater) {
@@ -147,37 +208,6 @@ export function* terrainTiles(relief:Relief,includeWater:boolean) {
     lake.slab(0,-.18,0,15000,15000,0x72b6b6,Skin.water)
     yield lake
   }
-}
-
-export function contextBuildings(data:CampusData,relief:Relief) {
-  const regions=new Map<string,Model>(),rand=random(8839)
-  for (const [id,levels,pts] of data.buildings) {
-    if (customFootprints.has(id) || pts.length<3) continue
-    const {x,z,width,depth}=boundsOf(pts)
-    const region=Math.floor(x/215)+','+Math.floor(z/215)
-    if(!regions.has(region))regions.set(region,new Model())
-    const m=regions.get(region)!
-    const floor=relief.height(x,z)
-    const villa=x>200&&z>486
-    const n=Math.min(levels||((width+depth>72?4:2)+Math.floor(rand()*2)),villa?3:8)
-    const h=floor+n*3.33+1
-    const col=[0xe7d7b9,0xe5d9c3,0xf1e4ce,0xd9c4a5,0xd3c8b3][Math.floor(rand()*5)]
-    const cap=villa?0x8f7365:rand()>.59?0x699189:0xd5d2bd
-    if(villaIds.has(id)||modernIds.has(id)||collegeIds.has(id))continue
-    let a=pts[pts.length-1]
-    for(const b of pts) {
-      const len=Math.hypot(a[0]-b[0],a[1]-b[1])
-      const start=floor-6
-      m.quad([a[0],start,a[1]],[b[0],start,b[1]],[b[0],h,b[1]],[a[0],h,a[1]],col,Skin.facade,Math.max(1,Math.round(len/3.55)),n+2,.62)
-      m.quad([a[0],h-.16,a[1]],[b[0],h-.16,b[1]],[b[0],h+.5,b[1]],[a[0],h+.5,a[1]],shade(cap,.86))
-      a=b
-    }
-    m.polygon(pts,h+.5,cap,Skin.paving)
-    if (width>18 && depth>17 && !villa) {
-      m.box(x,h+.5,z,Math.min(width*.44,16),1.58,Math.min(depth*.32,9),shade(col,.91),Skin.plain,1,true)
-    }
-  }
-  return regions
 }
 
 export function lamp(m:Model,x:number,y:number,z:number) {
@@ -286,31 +316,22 @@ export function streetLife(relief:Relief, surface:WalkingSurface) {
     }
   }
   for(const s of sides) {
-    for(const x of [10,38,69,97]) {
+    for(const x of [10,38]) {
       lamp(m,x*s,LIBRARY+.06,27)
       bench(m,x*s+2.63,LIBRARY+.06,27)
       surface.obstacle(x*s,27,.15)
       seat(x*s+2.63,27)
     }
-    for(const z of [5.88,22.56]) {
-      const x=s*32
+    {
+      const x=s*32,z=22.56
       m.box(x,LIBRARY+.04,z,17,.43,3.51,stone,Skin.stone)
       m.box(x,LIBRARY+.47,z,17.17,.18,3.59,light)
       m.box(x,LIBRARY+.65,z,16.45,.54,3,0x688044,Skin.foliage)
     }
     const admin=local(ADMIN.x,ADMIN.z)
-    admin.at(ADMIN.x,28,ADMIN.z,ADMIN.yaw,()=>lamp(admin,s*16,.086,26))
+    admin.at(ADMIN.x,28,ADMIN.z,ADMIN.yaw,()=>lamp(admin,s*26.968,.086,28.019))
   }
   const rand=random(511)
-  const shrubs=random(5722)
-  for(const [x,z] of [[-73,21],[84,27.4]]){
-    m.box(x,LIBRARY+.01,z,18.48,.45,3.8,band,Skin.stone)
-    m.box(x,LIBRARY+.46,z,18.64,.14,3.89,light)
-    m.box(x,LIBRARY+.60,z,18.21,.11,3.5,0x637642,Skin.foliage)
-    for(let j=-10;j<=10;j++) {
-      m.ellipsoid(x+j*.82,LIBRARY+.65,z+shrubs()-.5,.96,.45+shrubs()*.45,1.28,j%2?0x6e9243:0x81a44a,6,3,true,Skin.foliage)
-    }
-  }
   const clothes=[0x274b68,0xb2573e,0xd69144,0x6389a5,0xe7cdb4,0xebe1cc,0xcc8b90,0x4a6163]
   for(let i=0;i<47;i++) {
     const x=rand()*208-104,z=avenueZ(x)+(rand()>.5?1:-1)*(1+rand()*4.48)
@@ -322,7 +343,7 @@ export function streetLife(relief:Relief, surface:WalkingSurface) {
     visitor(local(x,z),Math.abs(x)<1.35?x+2.96:x,LIBRARY+.08,z,rand()*6.28,clothes[i%clothes.length])
   }
   for(let i=0;i<18;i++){
-    const [x,z]=ADMIN.world(rand()*29-14.5,27+rand()*6)
+    const [x,z]=ADMIN.world(rand()*29-14.5,29.122+rand()*4.214)
     visitor(local(x,z),x,relief.height(x,z)+.1,z,rand()*6.28,clothes[i%clothes.length])
   }
   // Leave a clear view of the central inscription through the photo groups.
@@ -332,14 +353,6 @@ export function streetLife(relief:Relief, surface:WalkingSurface) {
     const [x,z]=GATE.world(u,v)
     visitor(local(x,z),x,relief.height(x,z)+.11,z,GATE.yaw+a,clothes[i%clothes.length])
   }
-  // Simple balustrade at the summit, oriented towards Lion Hill.
-  const deck=local(468,721)
-  deck.at(468,98,721,Math.PI+.62,()=>{
-    deck.box(0,-.25,6,15.6,.5,6.55,0xceb594,Skin.paving)
-    railing(deck,[-7.7,.25,9],[7.7,.25,9],1.04,2.6)
-    bench(deck,4,.25,4)
-    bench(deck,-4,.25,4)
-  })
   return [m,...blocks.values()]
 }
 const bronzeAccent=0xcfac73

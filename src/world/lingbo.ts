@@ -1,3 +1,4 @@
+import { lakeGate } from './lakeGate.ts'
 import { Model, Skin } from './mesh.ts'
 import { lerp, random, shade, type V2, type V3 } from './math.ts'
 import { sides } from './details.ts'
@@ -89,6 +90,10 @@ function floats(m:Model,path:V2[]){
   }
 }
 
+// At the east bend the wall is less than seven metres from the road
+// centre. Narrow the cycle lane there to clear the coping.
+const cycleEdge=(road:number,wall:number)=>Math.max(road-7.47,wall+.429)
+
 /** The lower walk meets all three bridges. Above the retaining wall the
  * lakeside greenway and the road follow separate, gently bending curves. */
 function embankment(m:Model){
@@ -120,9 +125,10 @@ function embankment(m:Model){
     }
     // Paving, bicycle track and the two traffic lanes.
     const y=PROMENADE
-    floor(y,l,r,p-7.47,q-7.47,0xe2d4bd)
-    floor(y,p-7.47,q-7.47,p-4.71,q-4.71,0x747f79,Skin.road)
-    floor(y+.008,p-7.48,q-7.48,p-7.39,q-7.39,0xffedd1,Skin.plain)
+    const g=cycleEdge(p,l),h=cycleEdge(q,r)
+    floor(y,l,r,g,h,0xe2d4bd)
+    floor(y,g,h,p-4.71,q-4.71,0x747f79,Skin.road)
+    floor(y+.008,g-.01,h-.01,g+.08,h+.08,0xffedd1,Skin.plain)
     floor(y+.01,p-4.84,q-4.84,p-4.71,q-4.71,0xf8deb6,Skin.plain)
     floor(y,p-4.71,q-4.71,p-4.04,q-4.04,concrete)
     floor(y,p-4.04,q-4.04,p+4.04,q+4.04,0x838982,Skin.road)
@@ -155,8 +161,8 @@ function embankment(m:Model){
   }
   m.detail(()=>{
     for(let u=-143;u<144;u+=4.43){
-      const {road}=bankAt(u)
-      m.at(u,PROMENADE+.017,road-6.09,Math.atan(road-bankAt(u+1).road),()=>{
+      const {road,wall}=bankAt(u)
+      m.at(u,PROMENADE+.017,(road-4.71+cycleEdge(road,wall))*.5,Math.atan(road-bankAt(u+1).road),()=>{
         m.slab(0,0,0,2.15,.091,0xf2d796)
       })
     }
@@ -177,7 +183,8 @@ function continueRoad(m:Model) {
           [u,a.y+height,a.road+l],tint,skin,step,r-l)
       }
       m.quad([u,a.y,a.rear],[v,b.y,b.rear],[v,b.y,b.wall],[u,a.y,a.wall],0xd6cbb4,Skin.paving,step,a.rear-a.wall)
-      strip(-7.47,-4.71,.023,0x747f79,Skin.road)
+      m.quad([u,a.y+.023,a.road-4.71],[v,b.y+.023,b.road-4.71],
+        [v,b.y+.023,cycleEdge(b.road,b.wall)],[u,a.y+.023,cycleEdge(a.road,a.wall)],0x747f79,Skin.road,step,2.76)
       strip(-4.04,4.04,.023,0x838982,Skin.road)
       for(const k of sides) {
         strip(k*3.71-.06,k*3.71+.06,.036,0xf3e8cf)
@@ -204,10 +211,10 @@ export function lingbo(m:Model,site:CampusData['lingbo'],surface:WalkingSurface)
     embankment(m)
     continueRoad(m)
     inscription(m,surface)
-    gate(m,surface)
     visitors(m,surface)
     shoreside(m,surface)
   })
+  lakeGate(m,surface)
 }
 
 function shoreside(m:Model,surface:WalkingSurface) {
@@ -257,58 +264,6 @@ function inscription(m:Model,surface:WalkingSurface) {
     })
   })
   for(const x of [-.64,0,.64])surface.obstacle(...PIER.world(u+x,v),.58)
-}
-
-// Approaching from the lake there is a small pedestrian gate on the west
-// of the two vehicle lanes. Keep a clear line across the zebra crossing.
-function gate(m:Model,surface:WalkingSurface) {
-  const a=.067,origin=-66.54,v=56.2
-  // The two approaches share an apron at Donghu South Road.
-  m.slab(-62.1,PROMENADE+.018,52.02,8.56,7.84,0x888a82,Skin.road)
-  m.slab(-62.1,PROMENADE+.025,52.13,.106,7.62,0xefe3bb)
-  const stop=(x:number,r:number)=>surface.obstacle(...PIER.world(origin+x,v-x*a),r)
-  m.at(origin,PROMENADE-.22,v,Math.PI+a,()=>{
-    const brick=0xd1bda1
-    for(const [x,h,w] of [[-11.6,3.67,1],[-4.54,4.71,1.36],[.6,3.73,1.16],[4.83,3.68,1.07]]){
-      m.box(x,-.43,0,w,h+.43,1.08,brick,Skin.stone,.7)
-      m.box(x,h-.74,0,w+.13,.16,1.21,concrete)
-      m.box(x,h-.58,0,w-.076,.62,.97,0xdecdb5,Skin.stone)
-      m.box(x,.04,0,w+.12,.31,1.21,0x8b8072)
-      stop(-x,w*.48)
-    }
-    m.box(-4.54,.72,.535,1.18,3.72,.27,concrete)
-    Array.from('武汉大学').forEach((word,i)=>m.label(-4.54,3.47-i*.628,.679,.65,.75,word,'#8c372b','transparent'))
-    // Round crest with a small silhouette of the old library.
-    m.at(-4.54,4.041,.685,0,()=>{
-      const disk=(z:number,r:number,c:number)=>{
-        for(let i=0;i<18;i++){
-          const p=(k:number):V3=>[r*Math.sin(k*Math.PI/9),r*Math.cos(k*Math.PI/9),z]
-          m.tri([0,0,z],p(i+1),p(i),c)
-        }
-      }
-      disk(0,.291,0x526775)
-      disk(.006,.247,0xd2d6cc)
-      disk(.012,.226,0x405d75)
-      m.wall(0,-.092,.021,.323,.032,0xe0e0cf)
-      for(let j=-2;j<=2;j++)m.wall(j*.055,-.06,.021,.026,.082,0xe0e0cf)
-      m.tri([-.17,.024,.021],[.17,.024,.021],[0,.126,.021],0xe0e0cf)
-    })
-    m.box(.6,.9,.55,.82,1.92,.061,coping)
-    m.box(.6,.96,.59,.73,1.8,.05,0x355950)
-    Array.from('凌波门').forEach((word,i)=>m.label(.6,2.34-i*.47,.625,.48,.53,word,'#f5f2e3','transparent'))
-    for(const x of [-10.61,-5.63,1.73,3.68]){
-      m.box(x,.13,0,.19,1.37,.27,iron)
-      m.box(x,1.5,0,.22,.13,.29,0x708e81)
-      stop(-x,.13)
-    }
-    for(const [left,right] of [[-29,-12.1],[5.39,22]]){
-      const u=(left+right)/2
-      m.box(u,-.21,0,right-left,.79,.39,brick)
-      m.box(u,2.47,0,right-left,.17,.36,iron)
-      for(let x=left+.21;x<right;x+=.38)m.box(x,.57,0,.065,1.91,.087,iron)
-      for(let x=left;x<=right;x+=.65)stop(-x,.25)
-    }
-  })
 }
 
 /** Pairs with their feet over the edge give a sense of the changing widths.

@@ -1,6 +1,6 @@
 import { ShapeUtils, Vector2 } from 'three'
 import { Model, Skin } from './mesh.ts'
-import { random, shade, type V2, type V3 } from './math.ts'
+import { inside, random, shade, type V2, type V3 } from './math.ts'
 import { pave } from './pavement.ts'
 import { Road } from './streets.ts'
 import type { Relief } from './terrain.ts'
@@ -51,11 +51,36 @@ export function planting(m:Model,r:Relief,poly:V2[],h:number,col:number,edging=0
 /** A light dusting of small blooms, culled independently from the hedge. */
 export function blooms(m:Model,r:Relief,path:Road,offset:number,h:number,c:number,count:number,radius=.19) {
   const rand=random(835+count)
+  const a=path.pts[0],b=path.pts.at(-1)!
+  const rim=a[0]===b[0]&&a[1]===b[1]
   m.detail(()=>{
     for(let i=0;i<count;i++){
-      const [x,z]=path.point((i+rand())/count*path.length,offset+(rand()-.5)*.61)
+      const s=(i+rand())/count*path.length,d=offset+(rand()-.5)*.61
+      // Closed paths follow the top of a wall. Keep blossoms over the bed,
+      // whichever direction the outline winds around the traffic island.
+      let [x,z]=path.point(s,d)
+      if(rim){
+        const inset=radius*.514+Math.abs(d)*.37
+        ;[x,z]=path.point(s,inset)
+        if(!inside(path.pts,x,z))[x,z]=path.point(s,-inset)
+      }
       const w=radius*(.71+rand()*.72),y=r.meshHeight(x,z)+h
-      m.ellipsoid(x,y-.035,z,w,.09+rand()*.093,w,shade(c,.81+rand()*.28),5,2,true)
+      m.ellipsoid(x,y-.057,z,w,.112+rand()*.093,w,shade(c,.81+rand()*.28),5,2,true)
     }
   })
+}
+
+/** Fixed cut-outs from the same atlas as the avenue trees. Keep the visible
+ * edge irregular even when the underlying canopy is a low-detail mesh. */
+export function spray(m:Model,[x,y,z]:V3,w:number,h:number,tint:number,rand:()=>number,needles=false) {
+  const a=rand()*6.283,c=Math.cos(a),s=Math.sin(a)
+  const tilt=rand()*.86,dy=Math.sqrt(1-tilt*tilt)
+  const n:V3=[s*dy,tilt,c*dy]
+  const i=m.index(),color=shade(tint,.8+.41*rand())
+  for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+    m.vertex([x+w*(u*c-v*tilt*s),y+v*h*dy,z-w*(u*s+v*c*tilt)],n,color,
+      (needles?Skin.pine:Skin.foliage)+5,.25+u*.249,(needles?.75:.25)+v*.249)
+  }
+  m.face(i,i+1,i+2)
+  m.face(i,i+2,i+3)
 }

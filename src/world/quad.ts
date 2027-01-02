@@ -1,17 +1,17 @@
 import { Model, Skin } from './mesh.ts'
-import { TAU, random, type V2, type V3 } from './math.ts'
+import { TAU, random, type V2 } from './math.ts'
 import { Road } from './streets.ts'
-import { blooms, planting, strip, surfaceArea } from './planting.ts'
+import { planting, strip, surfaceArea } from './planting.ts'
 import { bench, visitor } from './grounds.ts'
+import { clippedBeds, flowerWalk } from './flowerWalk.ts'
 import { sides } from './details.ts'
+import { quadTrees } from './quadTrees.ts'
 import { pave } from './pavement.ts'
 import type { CampusData, Relief } from './terrain.ts'
 import type { WalkingSurface } from './walking.ts'
 
 const granite=0xd9cfc1
 const paving=0xddd6c9
-const at=(r:Relief,[x,z]:V2,dy:number):V3=>[x,r.meshHeight(x,z)+dy,z]
-const close=(p:V2[])=>[...p,p[0]]
 const path=(pts:V2[])=>new Road('',pts,0,false)
 
 /** The eastern path has individual stepping stones rather than an asphalt strip. */
@@ -24,39 +24,11 @@ function steps(m:Model,r:Relief,way:Road,a:number,b:number) {
   }
 }
 
-/** Open, gently curved pergola beside Technology Road. The inner and outer
- * eaves use the same measured arc as the walk through the colonnade. */
-function colonnade(m:Model,r:Relief,route:Road,surface:WalkingSurface) {
-  const n=12
-  const pt=(s:number,v:number,h:number)=>at(r,route.point(s,v),h)
-  const columns=0xe3d8bc
-  const cap=0x83664d
-  for(let i=0;i<n;i++) {
-    const a=route.length*i/n,b=route.length*(i+1)/n
-    for(const side of sides) {
-      const v=side*1.38
-      for(const h of [3,3.24])m.beam(pt(a,v,h),pt(b,v,h),.173,cap,4)
-      if(i===0||i%2===0||i===n-1) {
-        const [x,z]=route.point(i===n-1?b:a,v)
-        const base=r.meshHeight(x,z)
-        m.column(x,base,z,.241,3.12,columns,10,.195,Skin.stone)
-        for(const offset of [0,2.8])m.column(x,base+offset,z,.29,.26,0xbfb095,10)
-        surface.obstacle(x,z,.26)
-      }
-    }
-    for(let j=0;j<5;j++){
-      const t=a+(b-a)*j/5
-      m.beam(pt(t,-1.99,3.49),pt(t,1.99,3.49),.104,j%3===1?0xac8960:0x977758,4)
-    }
-  }
-  strip(m,r,route,-1.87,1.87,.084,0xc6b299)
-}
-
 export function quadGround(m:Model,data:CampusData,r:Relief,surface:WalkingSurface) {
   const g=data.garden
   for(const [i,[index,style]] of g.paths.entries()){
     const road=path(data.roads[index][1])
-    if(style==='pergola'){colonnade(m,r,road,surface);continue}
+    if(style==='pergola'){flowerWalk(m,r,road,surface);continue}
     const glassWalk=style==='nursery'
     const half=style==='spine'?1.72:style==='sweep'?1.79:style==='wide'?1.57:glassWalk?.89:1.06
     if(style==='east') {
@@ -75,12 +47,13 @@ export function quadGround(m:Model,data:CampusData,r:Relief,surface:WalkingSurfa
     }
   }
   for(const [i,pts] of g.plazas.entries())surfaceArea(m,r,pts,.075+.001*i,i===0?0xcfc7b6:granite)
-  const colours=[0x466738,0x775335,0x82543d,0x6f7b35,0x4f7139,0x637e35,0x6b7b37,0x536e41,0x65814a,0x759541]
+  const colours=[0x466738,0,0,0x6f7b35,0x4f7139,0x637e35,0x6b7b37,0x536e41,0x65814a,0x759541]
   for(const [i,p] of g.beds.entries()){
-    const h=i===0?.89:i===1?.64:i===2?.56:.49
-    planting(m,r,p,h,colours[i],0xbda992,i!==1&&i!==2)
-    if(i===1||i===2)blooms(m,r,path(close(p)),0,h+.031,0xbd695a,Math.round(p.length*1.6),.21)
+    if(i===1||i===2)continue
+    planting(m,r,p,i===0?.89:i>=10?.212:.49,colours[i]??0x68803c,0xbda992)
   }
+  clippedBeds(m,r,g.beds)
+  quadTrees(m,r,g.trees,surface)
   // Raised circle and another curved border flanking the broad, S-shaped
   // granite plaza. Two courses of darker inset paving follow its curves.
   const circle=(x:number,z:number,radius:number)=>Array.from({length:32},(_,i):V2=>
@@ -145,6 +118,6 @@ export function quadVisitors(m:Model,r:Relief) {
   for(const [i,[x,z]] of [[-328,425],[-338.9,422.3],[-363.1,412],[-363.9,439.3],[-379,451.6],
     [-394.3,453.1],[-395.6,452.8],[-423.8,464.3],[-428.6,480.7],[-452.7,514.3],[-442.3,528.9],
     [-426.7,537.2],[-424.6,537.6],[-413.3,522.7],[-416.1,510.5],[-414.3,512],[-447.7,510],
-    [-358.1,512.2],[-343.6,525],[-337.4,466.8],[-428.9,506.7]].entries())
+    [-358.1,512.2],[-343.6,525],[-347.69,466.916],[-428.9,506.7]].entries())
     visitor(m,x,r.meshHeight(x,z)+.089,z,1.43*rand()+i,colours[i%7])
 }

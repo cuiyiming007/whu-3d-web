@@ -1,0 +1,23 @@
+// Five raised, vermilion characters on the east pier. The second
+// and third drop below the baseline of the last two characters.
+const name=[
+  'M93 110Q95 164 74 181 M92 109Q134 96 146 106L146 185L131 174 M105 123L129 116M117 112V138M101 141L132 133 M106 149L104 166Q115 163 126 164L130 147Z',
+  'M213 112L217 149 M213 114Q251 89 254 112L254 141L219 150 M222 132L248 124 M235 114Q236 133 225 140 M236 128L245 134 M193 159Q220 154 249 146 M208 176L199 188 M218 169Q232 195 265 184L256 172 M240 164L243 170 M267 151L277 160',
+  'M339 114Q359 111 380 99 M362 96L364 185L355 182 M345 129L352 136 M381 115L372 130 M327 147Q359 135 384 131 M358 141Q344 161 322 174 M368 140Q381 160 411 168',
+  'M452 107L451 174 M474 119L473 172 M474 119Q515 99 516 121L513 175L476 169 M477 145L507 136',
+  'M601 114Q622 103 636 103L627 125L598 130 M602 113Q594 157 575 177 M599 146L648 131 M623 128L617 158 M607 162L609 178L645 179L647 158Q637 154 607 162',
+]
+
+export function zhouName(c:CanvasRenderingContext2D){
+  c.scale(c.canvas.width/614,c.canvas.height/121)
+  c.lineCap=c.lineJoin='round'
+  c.translate(-56,-83)
+  for(const [dx,dy,width,color] of [[3,5,16,'#583020'],[-1,-2,14,'#ffbd7f'],[0,0,11,'#e75432']] as const){
+    c.save()
+    c.translate(dx,dy)
+    c.strokeStyle=color
+    c.lineWidth=width
+    for(const s of name)c.stroke(new Path2D(s))
+    c.restore()
+  }
+}

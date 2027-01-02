@@ -99,8 +99,80 @@ button svg { flex-shrink:0; display:block }
 .card h2,.dialog-title h2 { font-family:'Noto Serif CJK SC','Songti SC',serif; letter-spacing:.06em; font-size:26px; margin:12px 0 4px; line-height:1.35 }
 .card h3 { margin:0; font-weight:550; font-size:13px; color:#487567; letter-spacing:.085em }
 .place-detail { display:flex; align-items:center; gap:9px }
-.card .vantage { margin:-5px 0; padding:5px 9px; gap:4px; border-radius:16px; background:#fae9cd; color:#814217; font-size:12px }
+.card .vantage { flex:none; white-space:nowrap; margin:-5px 0; padding:5px 9px; gap:4px; border-radius:16px; background:#fae9cd; color:#814217; font-size:12px }
 .card .vantage:hover { background:#f8dab0 }
+.detail-parts { display:flex; gap:3px; padding:3px; margin:13px 0 0; background:#dfeae1; border-radius:16px }
+.detail-parts button { flex:1; min-width:max-content; white-space:nowrap; height:27px; font-size:13px; color:#32554e; border-radius:14px }
+.detail-parts:has(> :nth-child(7)) { gap:1px }
+.detail-parts:has(> :nth-child(7)) button { font-size:12px }
+@media(max-height:690px),(min-width:761px) and (max-width:850px) {
+  .detail-parts:has(> :nth-child(5)),.detail-parts:has([data-view="folds"]) { gap:1px }
+  .detail-parts:has(> :nth-child(5)) button,.detail-parts:has([data-view="folds"]) button { font-size:12px }
+}
+/* Eight views fit a long bottom sheet. Stack the two rows on the
+   narrower side card to keep room around each two-character label. */
+@media(min-width:761px),(min-width:460px) and (max-height:550px) {
+  .detail-parts:has(> :nth-child(8)) { display:grid; grid-template-columns:repeat(4,1fr); border-radius:15px }
+  .detail-parts:has(> :nth-child(8)) button { font-size:13px }
+}
+/* Keep the four roof views together and the five lower levels below. */
+.detail-parts:has(> :nth-child(9):last-child) {
+  display:grid; grid-template-columns:repeat(20,minmax(0,1fr)); border-radius:15px;
+  & button { grid-column:span 4 }
+  & button:nth-child(n+6) { grid-column:span 5 }
+  &:has([data-view="scroll"]) button { grid-column:span 5 }
+  &:has([data-view="scroll"]) button:nth-child(n+5) { grid-column:span 4 }
+}
+.detail-parts:has(> :nth-child(10)) { display:grid; grid-template-columns:repeat(5,1fr); border-radius:15px }
+.detail-parts:has(> :nth-child(12):last-child) { grid-template-columns:repeat(4,1fr) }
+.detail-parts:has(> :nth-child(7)):not(:has(> :nth-child(8))) { display:grid; grid-template-columns:repeat(7,1fr) }
+/* Along 学府东路 four building names share the second row. At 梅园
+   keep the four local services on a separate line, even at phone width. */
+.detail-parts:has([data-view="boguan"]) {
+  display:grid; grid-template-columns:repeat(4,1fr); border-radius:15px;
+}
+.detail-parts:has(> :nth-child(14):last-child) {
+  grid-template-columns:repeat(20,minmax(0,1fr));
+  & button { grid-column:span 4 }
+  & button:nth-child(n+11) { grid-column:span 5 }
+}
+@media(max-width:1080px),(max-height:690px) {
+  .detail-parts:has(> :nth-child(10)) button { font-size:12px }
+}
+/* Long labels such as 一二号楼 need two balanced rows on the side card. */
+@media(min-width:761px) and (max-width:1080px),(min-width:761px) and (max-height:690px),(min-width:460px) and (max-height:550px) {
+  .detail-parts:has(> :nth-child(7)):not(:has(> :nth-child(8))) {
+    grid-template-columns:repeat(12,minmax(0,1fr));
+    & button { grid-column:span 3 }
+    & button:nth-child(n+5) { grid-column:span 4 }
+  }
+}
+/* The two longer names of the research centre share a row with 圆楼. */
+.detail-parts:has([data-view="fusion"]):has(> :nth-child(7)) {
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  & button { grid-column:span 3 }
+  & button:nth-child(-n+2) { grid-column:span 2 }
+  & button:nth-child(4) { grid-column:span 5 }
+  & button:nth-child(n+5) { grid-column:span 4 }
+}
+/* Keep the four views of Yupeng Hall on their own row, then five
+   views at the entrance to Dangdai and two rows of four beyond it. */
+.detail-parts:has([data-view="dangdai"]):has(> :nth-child(17):last-child) {
+  grid-template-columns:repeat(20,minmax(0,1fr));
+  & button { grid-column:span 5 }
+  & button:nth-child(n+5):nth-child(-n+9) { grid-column:span 4 }
+}
+/* Six roof details, six views around the wings and six in the portico. */
+.detail-parts:has([data-view="filigree"]) { grid-template-columns:repeat(6,1fr) }
+.detail-parts button:hover { background:#fff9ed }
+.detail-parts button[aria-pressed=true] { background:var(--green); color:#fffef6 }
+.villa-select { position:relative; display:flex; align-items:center; justify-content:center; gap:2px; flex:1.25; font-size:13px; color:#245949; font-weight:550; border-radius:14px }
+.villa-select:hover { background:#fff9ed }
+.villa-select.chosen { background:var(--green); color:#fffef6 }
+.villa-select:has(select:focus-visible) { outline:2px solid #b66b34; outline-offset:2px }
+.villa-select select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font:16px sans-serif }
+.villa-parts button { min-width:0; white-space:nowrap }
+.card .detail-parts + p { margin-top:8px }
 .card p,.help-dialog p { font-size:14px; line-height:1.85; color:#425852; margin:14px 0 18px; text-align:justify }
 .card-actions { gap:7px; border-top:1px solid #d7dbcb; padding-top:15px; white-space:nowrap }
 .card-actions button { flex:none }
@@ -228,6 +300,7 @@ noscript { position:absolute; top:0; left:0; z-index:24; padding:20px; backgroun
   .place-title { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 9px; padding-right:29px }
   .card h2 { margin:0; font-size:20px }
   .card h3 { font-size:12px; letter-spacing:0 }
+  .detail-parts { margin-top:8px }
   .place-title .compact-era:empty { display:none }
   .card-header { position:absolute; right:19px; top:16px }
   .card-header span { display:none }
@@ -652,4 +725,35 @@ noscript { position:absolute; top:0; left:0; z-index:24; padding:20px; backgroun
 }
 @media(max-width:355px) {
   .sites .map-site strong { font-size:11.5px }
+}
+
+/* Keep space above the reading card for the actual window, inscription
+   or sculpture on shorter portrait displays. All destinations stay live. */
+@media(max-width:760px) and (min-height:551px) and (max-height:700px),
+       (max-width:459px) and (max-height:550px) {
+  :root { --dock:65px; --floor:max(9px, env(safe-area-inset-bottom)) }
+  .dock { padding:4px }
+  .shortcut .drawing { height:30px; margin:0 }
+  .shortcut .elevation { width:clamp(38px,11vw,48px) }
+  .shortcut { padding:0 0 2px }
+  .card {
+    padding:10px 13px 11px;
+    bottom:calc(var(--floor) + var(--dock) + 9px);
+    max-height:calc(63% - var(--floor) - var(--dock));
+    overflow:auto;
+    overscroll-behavior:contain;
+  }
+  .card-header { top:10px; right:16px }
+  .card h2 { font-size:18px }
+  .card h3 { font-size:11px }
+  .place-title { gap:6px; align-items:center }
+  .place-detail:has(.vantage) h3, .place-title .compact-era { display:none }
+  .detail-parts { margin-top:7px }
+  .card p { font-size:12px; line-height:1.54; margin-bottom:6px }
+  .card .detail-parts + p { margin-top:5px }
+  .card-actions { padding-top:6px }
+  body:has(.card:not([hidden])) .right-rail { top:calc(24% + 32px) }
+}
+@media(max-width:459px) and (max-height:550px) {
+  .right-rail .scale-tools { display:none }
 }

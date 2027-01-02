@@ -1,164 +1,105 @@
 import { Model, Skin } from './mesh.ts'
-import { GATE, gatePiers, HANLIN, type CampusData, type Relief } from './terrain.ts'
-import { TAU, random, shade, type V2, type V3 } from './math.ts'
-import { line, sides } from './details.ts'
+import { HANLIN, type CampusData, type Relief } from './terrain.ts'
+import { TAU, random, shade, type V3 } from './math.ts'
+import { sides } from './details.ts'
 import { visitor } from './grounds.ts'
+import { lampOffset, lampRows, plaza } from './mottoPlan.ts'
+import { mottoGarden } from './mottoGarden.ts'
 import { surfaceArea, planting, blooms, strip } from './planting.ts'
 import { Road, campusRoads } from './streets.ts'
 import type { WalkingSurface } from './walking.ts'
 
-const pale=0xe9e4d9, stone=0xd3ccbf, white=0xf2eee4, jade=0x228982
-const ink='#2b2d2a'
+export { gate } from './paifang.ts'
 
-// Thin, double-sided stone cheek at each foot. The scroll faces along the
-// axis of its lintel, so it can still be seen from under the arch.
-function cheek(m:Model) {
-  const trace:V2[]=[[.21,.1],[1.13,.1],[1.13,.24],[1.08,.33],[1.02,.37],
-    [.96,.48],[.93,.68],[.86,.84],[.71,.94],[.62,1.04],[.56,1.19],[.51,1.58],[.22,1.58]]
-  for(let i=0;i<trace.length-1;i++){
-    const [z,h]=trace[i],[t,k]=trace[i+1]
-    m.quad([-.102,h,z],[.102,h,z],[.102,k,t],[-.102,k,t],stone)
-    for(const s of sides){
-      const u=s*.102
-      if(t!==z)m.quad([u,.092,z],[u,.092,t],[u,k,t],[u,h,z],pale,Skin.stone)
-    }
-  }
-  for(const s of sides) {
-    const x=s*.108
-    m.beam([x,.632,.677],[x+s*.03,.632,.677],.264,stone,16)
-    m.detail(()=>{
-      const p=(a:number):V3=>[s*.148,.632+.192*Math.sin(a),.677+.192*Math.cos(a)]
-      for(let i=0;i<16;i++)m.beam(p(TAU*i/16),p(TAU*(i+1)/16),.018,pale,4)
-      m.beam([s*.148,.632,.677],[s*.173,.632,.677],.089,pale,8)
-    })
-  }
-}
-
-function lintel(m:Model,w:number,base:number,crest:number,main:boolean) {
-  m.box(0,base,0,w,crest-base,.426,pale,Skin.plain,.91)
-  m.box(0,base-.052,0,w,.094,.515,stone)
-  m.box(0,base+.031,0,w,.032,.53,white)
-  m.box(0,crest-.112,0,w,.146,.55,pale)
-  const eave=base+(main?1.42:1.13)
-  const tiles=main?26:12
-  for(const s of sides)m.at(0,eave,0,s<0?Math.PI:0,()=>{
-    m.box(0,.043,.46,w,.134,.61,stone)
-    m.box(0,.17,.46,w+.085,.045,.718,white)
-    line(tiles,w-.128,x=>m.box(x,0,.54,.106,.071,.44,pale))
-    m.quad([-w/2,.21,.83],[w/2,.21,.83],[w/2,.54,.18],[-w/2,.54,.18],jade,Skin.roof,w,.74)
-    line(tiles,w-.083,(x,i)=>{
-      const c=i%3===2?0x217774:jade
-      m.beam([x,.266,.84],[x,.59,.179],.077,c,8)
-      m.beam([x,.267,.839],[x,.247,.887],.082,shade(c,.85),8)
-      m.detail(()=>m.beam([x,.247,.887],[x,.24,.9],.043,shade(c,1.26),6))
-    })
-  })
-}
-
-export function gate(m:Model) {
-  const [u,v]=gatePiers
-  m.at(GATE.x,3,GATE.z,GATE.yaw,()=>{
-    for(const side of sides) {
-      for(const d of gatePiers)m.at(side*d,0,0,0,()=>{
-        const h=d===u?8.91:8.06
-        m.column(0,.07,0,.455,.14,stone,8)
-        m.column(0,.21,0,.421,h-1.35,pale,8,.365,Skin.stone)
-        for(const s of sides)m.at(0,0,0,s<0?Math.PI:0,()=>cheek(m))
-        for(let i=0;i<3;i++) {
-          const y=h-1.14+i*.38
-          m.column(0,y,0,.374,.36,stone,16,.386,Skin.stone)
-          m.column(0,y+.365,0,.387,.015,white,16)
-          m.detail(()=>{
-            for(let k=0;k<15;k++) {
-              const a=k*TAU/15+i*.23
-              m.ellipsoid(.369*Math.sin(a),y+.187,.369*Math.cos(a),.051,.164,.051,pale,5,3)
-            }
-          })
-        }
-        for(const s of sides)m.at(0,0,s*.97,0,()=>{
-          m.slab(0,.157,0,.49,.45,0xa7a396)
-          m.column(0,.159,0,.109,.008,0xd4c8ad,10)
-        })
-      })
-      m.at(side*(u+v)/2,0,0,0,()=>lintel(m,v-u-.47,4.21,6.4,false))
-    }
-    lintel(m,2*u-.47,4.63,7.19,true)
-    m.label(0,5.355,.225,6.26,1.026,'學 大 漢 武 立 國',ink,'transparent')
-    m.at(0,0,0,Math.PI,()=>m.label(0,5.355,.225,6.33,1.026,'醫 農 工 理 法 文',ink,'transparent'))
-  })
-}
-
-/** Long gold and wine-coloured wave bed, viewed from the inscription. */
-function mottoGarden(m:Model) {
-  m.box(0,.11,0,5.51,.39,36.29,0xb3ab9a,Skin.stone)
-  m.box(0,.487,0,5.57,.1,36.37,0xefe6d2)
-  m.box(0,.576,0,5.21,.11,36.01,0x616931)
-  const rand=random(6565)
-  const flower=(q:number,v:number)=>{
-    const x=q/2.59
-    const a=TAU*(v/34+.079),bend=.49*Math.sin(a)
-    return Math.abs(x-bend)<.236||Math.abs(x+1.03-bend)<.228||Math.abs(x-1.08-bend)<.221?0x892f48:0xffcf41
-  }
-  // A continuous mosaic remains at aerial distance. The near mesh adds
-  // individual flower heads instead of treating the bed like a flat sign.
-  for(let i=0;i<24;i++)for(let j=0;j<128;j++) {
-    const x=(i-11.5)*.214,v=(j-63.5)*.281
-    const h=.723+rand()*.048
-    const c=shade(flower(x,v),.87+.18*rand())
-    m.slab(x,h,v,.226,.307,c)
-    m.detail(()=>{
-      const w=.063+rand()*.069,z=v+rand()*.095
-      const p:V3=[x,h+.142,z]
-      m.tri([x-w,h,z-.04],[x+w,h,z+.035],p,shade(c,1.06))
-      m.tri([x,h,z-w],[x,h,z+w],p,c)
-    })
-  }
-  m.box(0,.12,18.11,3.72,.22,1.31,0x99968b,Skin.stone)
-  m.box(0,.34,18.11,3.52,.18,1.14,0xb1aba0,Skin.stone)
-  m.box(0,.52,18.12,3.28,1.14,.84,0xd1c6b4,Skin.stone)
-  m.box(0,1.658,18.13,3.32,.076,.89,pale)
-  m.wall(0,.616,18.549,2.99,.956,0xe7dcc8)
-  m.label(0,1.308,18.581,2.41,.448,'自 强   弘 毅','#372d24','transparent')
-  m.label(0,.882,18.581,2.41,.448,'求 是   拓 新','#372d24','transparent')
-}
+const pale=0xe9e4d9, stone=0xd3ccbf
 
 function pillarLamp(m:Model) {
-  m.column(0,.08,0,.286,.28,stone,8)
-  m.column(0,.35,0,.209,3.27,pale,8,.172,Skin.stone)
-  m.column(0,3.6,0,.232,.159,stone,8)
-  m.column(0,3.753,0,.179,.813,0xffefc0,10)
-  for(let i=0;i<5;i++)m.column(0,3.758+.18*i,0,.211,.063,0xa8aca5,8)
-  m.column(0,4.535,0,.222,.088,pale,10)
+  m.slab(0,.001,0,.504,.504,0x5c5850)
+  m.column(0,.002,0,.234,.064,stone,8)
+  for(let j=0;j<3;j++)m.column(0,.066+.036*j,0,.238-.009*j,.034,0xbab4ac,8)
+  m.column(0,.172,0,.212,2.585,pale,8,.183,Skin.granite)
+  m.column(0,2.748,0,.184,.039,stone,8)
+  m.column(0,2.786,0,.124,.602,0x524f49,12)
+  m.column(0,3.37,0,.157,.028,pale,16)
+  // A square fret wraps the octagonal shaft below the slotted lantern.
+  m.detail(()=>{
+    for(let i=0;i<8;i++)m.at(0,2.579,0,i*TAU/8,()=>{
+      m.wall(0,0,.174,.134,.132,0xb3a897)
+      m.wall(0,.014,.177,.101,.101,stone)
+      m.wall(.014,.034,.18,.072,.015,0xa09889)
+      m.wall(.034,.034,.181,.019,.056,0xa09889)
+      m.wall(.014,.073,.182,.058,.017,0xa09889)
+    })
+  })
+  for(let j=0;j<4;j++){
+    const point=(i:number,top:boolean):V3=>{
+      const a=i*TAU/16
+      const b=Math.sin(a*2-j*1.675)
+      return [.163*Math.sin(a),2.811+j*.145+b*.031+(top?.096-.038*b:0),.163*Math.cos(a)]
+    }
+    for(let i=0;i<16;i++)m.quad(point(i,false),point(i+1,false),point(i+1,true),point(i,true),pale)
+  }
+}
+
+// The paths around the court follow the cadastral outline. The joints,
+// drains and lamp sockets follow the arch instead. The centre is one
+// strip, flanked by bands of narrower stones in a three-by-two pattern.
+function squarePaving(m:Model){
+  const rand=random(4328),mid=1.475,step=1.761,edge=mid+step*6
+  const tile=(x:number,z:number,w:number,d:number,color:number)=>
+    m.slab(x,.11,z,w-.012,d-.012,shade(color,.97+rand()*.06),Skin.granite)
+  m.slab(0,.102,-20,2*edge,122.4,0x807d75)
+  for(let row=0;row<51;row++){
+    const z=-80+row*2.4
+    tile(0,z,mid*2,2.4,0xbbb6ad)
+    for(const s of sides)for(let j=0;j<6;j++){
+      const x=s*(mid+(j+.5)*step)
+      if(j===0||j>=4)tile(x,z,step,2.4,0xbcb8af)
+      else{
+        for(let k=-1;k<=1;k++)for(const h of sides){
+          tile(x+step*k/3,z+.6*h,step/3,1.2,shade(0xbebbb5,.897+rand()*.19))
+        }
+      }
+    }
+  }
+  for(const s of sides){
+    m.slab((edge+.327)*s,.11,-20,.651,122.4,0xbdb8af,Skin.granite)
+    m.slab((edge+.208)*s,.113,-20,.339,122.4,0x595753,Skin.metal)
+    m.detail(()=>{
+      for(let i=0;i<204;i++)m.slab((edge+.208)*s,.116,-81+i*.6,.34,.058,0x98938b)
+    })
+  }
+  // Bands of small setts run across the square beside the planter.
+  for(const z of lampRows.slice(0,6)){
+    m.slab(0,.114,z,23.994,.774,0x948e83)
+    m.detail(()=>{
+      const grit=random(327)
+      for(let i=0;i<150;i++)for(let j=-2;j<=2;j++){
+        const x=(i-74.5)*.16
+        if(Math.abs(x)<3.49&&z< -17&&z> -55)continue
+        m.slab(x,.117,z+j*.152,.152,.145,shade(0xc6bfb3,.885+grit()*.192),Skin.granite)
+      }
+    })
+  }
 }
 
 export function gateSquare(m:Model,data:CampusData,r:Relief,surface:WalkingSurface) {
   const g=data.garden,rand=random(860)
+  mottoGarden(m)
   surfaceArea(m,r,g.forecourt,.095,0xbeb9ae)
-  m.at(HANLIN.x,3,HANLIN.z,HANLIN.yaw,()=>{
-    // Staggered slabs, the longitudinal dark drains and two rows of lamps.
-    for(let j=0;j<62;j++) {
-      const v=-44.5+j*1.97
-      const offset=-.23-(v+35)*.011
-      for(let i=-7;i<=7;i++) {
-        const x=offset+i*1.53
-        const tint=shade(i%3?0xc8c6be:0xbebeb8,.95+rand()*.086)
-        m.slab(x,.11,v,1.526,1.963,tint)
-        m.detail(()=>m.slab(x,.114,v+.016,1.523,.013,0x948f83))
-      }
-      for(const s of sides)m.slab(offset+s*11.31,.12,v,.145,1.974,0x77766f)
+  m.at(plaza.x,3,plaza.z,plaza.yaw,()=>{
+    squarePaving(m)
+    for(const s of sides)for(const z of lampRows){
+      m.at(lampOffset*s,.116,z,0,()=>pillarLamp(m))
+      surface.obstacle(...plaza.world(lampOffset*s,z),.24)
     }
-    mottoGarden(m)
+  })
+  m.at(HANLIN.x,3,HANLIN.z,HANLIN.yaw,()=>{
     for(const s of sides) {
-      for(let i=0;i<12;i++){
-        const v=-34.76+i*9.86
-        const u=s*10.93-.31-(v+35)*.011
-        m.at(u,0,v,0,()=>pillarLamp(m))
-        surface.obstacle(...HANLIN.world(u,v),.24)
-      }
       for(let j=0;j<7;j++){
-        const x=s*(s<0?4.87+rand()*3.66:7.54+rand()*1.37)
-        const z=-28+j*8.3+rand()*2.33
-        visitor(m,x,.12,z,rand()*TAU,[0xb8634f,0x436775,0x425666,0xe7cab8,0xe3a03e][j%5])
+        const x=s*(s<0?6.34+rand()*2.63:5.39+rand()*3.34)
+        const z=-29+j*8.3+rand()*4.28+(s>0?2.64:0)
+        visitor(m,x,.12,z,rand()*TAU,[0xb8634f,0x436775,0x425666,0xe7cab8,0xe3a03e][(j+(s<0?2:0))%5])
       }
     }
     // A row of low vehicle bollards where the pedestrian square ends.

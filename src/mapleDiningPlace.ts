@@ -1,0 +1,62 @@
+import { mapleDormPlaces } from './mapleDormPlaces.ts'
+import type { Place } from './places.ts'
+import { maple, study, shop, atMaple as at } from './world/mapleDiningPlan.ts'
+
+export const mapleDiningPlace:Place={
+  id:'fengyuan',group:'campus',title:'枫园食堂',subtitle:'枫园路与侧船山路之间',era:'枫园',
+  aliases:'枫园学生食堂 枫园餐厅',
+  text:'这座食堂借着山坡分出三层。两间食堂朝向同一片树荫广场，往下走是枫园的商铺。到坡上的侧船山路，过桥就到阅览室。',
+  eye:at(22.35,78.14,58.1),target:at(3.739,3.468,12.681),fov:39.4,
+  frame:[at(32.459,9.989,-3.41),at(-10,10.067,-10.421),at(-26,6.797,35.712),
+    at(-29.641,7.18,12.619),at(32.62,.061,37),at(5.21,shop,42.117)],
+  walk:maple.world(16.381,24.912),face:maple.world(16.381,10.114),pitch:6.723,walkFov:48,walkSpan:9.764,
+  pin:at(16.381,10.14,.772),
+  detail:{slug:'student',label:'看正门',firstLabel:'正门',back:'食堂全景',lookout:true,
+    text:'枫园学生食堂的红底白字悬在出檐正中。宽阶上两道玻璃门并排，两块红地垫隔开了左右入口。',
+    eye:at(16.511,1.832,21.741),target:at(16.382,2.815,10.518),fov:37,
+    frame:[at(12.632,.053,13.322),at(20.137,.053,13.322),at(12.721,5.735,11.382),at(20.134,5.735,11.382)],
+    portrait:{eye:at(16.381,1.621,23.771)},
+    start:{walk:maple.world(16.381,19.99),face:maple.world(16.381,10.153),pitch:6.251,walkFov:44,walkSpan:6.772},
+    parts:[{
+      slug:'flavour',label:'风味',lookout:true,
+      venue:{title:'枫园风味食堂',subtitle:'枫园食堂广场',era:'枫园',aliases:'枫园风味餐厅',pin:at(-3.76,7.88,24.522)},
+      text:'从石凳旁向左转，落地玻璃一直延伸到转角，檐篷也随着玻璃墙转过去。这里和学生食堂在同一层。',
+      eye:at(8.518,1.715,30.664),target:at(-.717,2.819,24.667),fov:46,
+      frame:[at(-.299,6.437,28.48),at(-.299,6.413,20.918),at(1.387,.071,28.602),at(1.38,.071,20.563)],
+      portrait:{eye:at(11.147,2.09,33.732),target:at(-.591,3.162,23.962)},
+      start:{walk:maple.world(8.713,24.095),face:maple.world(-1.11,23.881),pitch:9.112,walkFov:54,walkSpan:6.767},
+    },{
+      slug:'bridge',label:'阅览室',lookout:true,
+      venue:{title:'枫园阅览室',subtitle:'侧船山路旁的短桥',era:'枫园',aliases:'枫园自习室 武汉大学枫园阅览室',pin:at(-41.89,study+5.512,-5.21)},
+      text:'沿短桥走近，左边的铁门已经收拢，右半边还留在原位。细钢条两两交叉，连成一串弧形花纹。门额下面嵌着三盏圆灯。',
+      eye:at(-51.829,study+1.647,-5.332),target:at(-42.879,study+1.9,-5.21),fov:35.417,
+      frame:[-1,1].flatMap(s=>[at(-42.779,study+.076,-5.21+s*2.56),at(-43.853,study+3.391,-5.21+s*2.833)]),
+      portrait:{eye:at(-53.861,study+1.591,-5.21)},
+      start:{walk:maple.world(-51.641,-5.21),face:maple.world(-42.751,-5.21),pitch:2.06,walkFov:42,walkSpan:5.913},
+    },{
+      slug:'plaque',label:'门额',lookout:true,
+      venue:{title:'枫园阅览室门额',subtitle:'侧船山路',era:'枫园',aliases:'枫园阅览室题字',pin:at(-43.934,study+3.135,-5.21)},
+      text:'门额上是「武汉大学枫园阅览室」九个金属字，右下角还有一行很小的落款。',
+      eye:at(-47.973,study+2.413,-5.831),target:at(-43.81,study+3.076,-5.128),fov:20,
+      frame:[at(-43.857,study+3.343,-7.447),at(-43.857,study+2.83,-2.772)],
+      portrait:{eye:at(-51.284,study+1.907,-5.238)},
+    },{
+      slug:'shops',label:'商铺',lookout:true,
+      venue:{title:'枫园商铺',subtitle:'食堂下层',era:'枫园',aliases:'枫园CBD 珞珈自强超市 枫园超市',pin:at(-43.471,shop+4.681,36.911)},
+      text:'顺着广场边的台阶下去，沿小路走到另一头，就是超市。站在超市门前，能看见上面一层的金属栏杆。',
+      eye:at(-44.372,shop+1.606,46.873),target:at(-43.056,shop+2.641,37.104),fov:44,
+      frame:[at(-48.497,shop+.015,38.811),at(-38.823,shop+.01,38.811),at(-48.34,shop+5.131,37.116),at(-38.98,shop+5.131,37.117)],
+      portrait:{eye:at(-43.614,shop+1.901,48.772),
+        frame:[at(-46.832,shop+.315,37.212),at(-40.271,shop+.32,37.292),at(-46.828,shop+5.061,37.116)]},
+      start:{walk:maple.world(-43.418,44.217),face:maple.world(-43.51,37.103),pitch:8.38,walkFov:56,walkSpan:6.132},
+    },{
+      slug:'stairs',label:'坡地',lookout:true,
+      text:'从树下的平台往下看，短梯朝向山下的小路，另一条长梯沿挡墙折回坡上，通到宿舍旁边。',
+      eye:at(14.324,25.602,44.968),target:at(16.291,-1.187,37.24),fov:46,
+      frame:[at(3.04,-4.246,40.136),at(6.956,.641,28.776),at(32.592,.318,41.061)],
+      portrait:{eye:at(-3.286,17.265,43.612),target:at(10.419,-1.829,37.622),
+        frame:[at(3.044,-4.226,40.135),at(6.983,.286,29.083),at(17.842,-2.32,40.778)]},
+      start:{walk:maple.world(5.143,25.617),face:maple.world(5.15,40.214),pitch:-19.022,walkFov:64},
+    },...mapleDormPlaces],
+  },
+}

@@ -1,11 +1,23 @@
-import { customFootprints, KUNPENG, villaIds, type CampusData } from './world/terrain.ts'
+import { mottoBed } from './world/mottoPlan.ts'
+import { customFootprints, villaIds, TOWER, type CampusData } from './world/terrain.ts'
+import { KUNPENG, extraBeds, landings, flights, groundPoint, squareBeds } from './world/kunpengPlan.ts'
 import { mountainPath, villaPath } from './world/grounds.ts'
 import { TAU, type V2 } from './world/math.ts'
 import { type Navigation } from './navigation.ts'
-import { places, type Place } from './places.ts'
-import { modernIds } from './world/sites.ts'
-import { collegeIds } from './world/collegeSites.ts'
+import { places, namedView, type Place } from './places.ts'
+import { exitA, shafts } from './world/xiaohongshanPlan.ts'
+import { radius as tankRadius } from './world/towerPlan.ts'
+import { villaOutlines, villaAnnexes } from './world/villaOutlines.ts'
+import { buildingOutline } from './world/wingPlan.ts'
+import { streetPlan } from './world/streetPlan.ts'
+import { dormOutline } from './world/songDormPlan.ts'
+import { formerEight, formerEleven, dorm14Plan } from './world/songFourteenPlan.ts'
+import { buildingModel } from './world/contextPlan.ts'
 
+const waterTower=Array.from({length:8},(_,i)=>{
+  const a=TAU*(i+.5)/8
+  return TOWER.world(tankRadius*Math.sin(a),tankRadius*Math.cos(a))
+})
 const s=Math.sin(.222),c=Math.cos(.222)
 const northUp=(x:number,z:number):V2=>[x*c+z*s,z*c-x*s]
 // North-up coordinates. A closer map keeps small adjoining courtyards
@@ -62,11 +74,14 @@ export class CampusMap {
     pen.lineWidth=2
     pen.stroke()
     pen.setLineDash([])
-    for(const pts of [...data.lake,data.lingbo.beach]) {
+    for(const pts of [...data.lake,data.lingbo.beach,data.moon.bank]) {
       pen.fillStyle='#91c6c4'
       outline(pts)
       pen.fill()
     }
+    outline(data.moon.island)
+    pen.fillStyle='#7fa260'
+    pen.fill()
     for(const area of [[465,725,1,.59],[657,722,.52,.63],[61,37,.59,.28]]){
       for(let j=4;j>=0;j--){
         pen.beginPath()
@@ -99,7 +114,7 @@ export class CampusMap {
     pen.fill()
     for(const [w,p] of data.roads) {
       if(w<2)continue
-      outline(p)
+      outline(streetPlan(p))
       pen.lineWidth=w*1.31
       pen.strokeStyle=w<5?'#eef0dd':'#fffcf2'
       pen.stroke()
@@ -119,7 +134,17 @@ export class CampusMap {
     pen.lineWidth=2.35
     pen.stroke()
     pen.fill('evenodd')
-    for(const bed of [...data.kunpeng.beds,garden.motto,...garden.beds,garden.traffic_island,...garden.islands.map(([p])=>p)]){
+    for(const deck of landings){
+      outline(deck.outline.map(p=>groundPoint(...p)))
+      pen.fillStyle='#ebdfc9'
+      pen.fill()
+    }
+    for(const f of flights) {
+      outline([[f.left,f.foot],[f.right,f.foot],[f.right,f.head],[f.left,f.head]].map(([x,z])=>groundPoint(x,z)))
+      pen.fillStyle='#c9b99f'
+      pen.fill()
+    }
+    for(const bed of [...squareBeds(data.kunpeng.beds),...extraBeds.map(p=>p.map(v=>groundPoint(...v))),mottoBed,...garden.beds,garden.traffic_island,...garden.islands.map(([p])=>p)]){
       outline(bed)
       pen.fillStyle='#809f6a'
       pen.fill()
@@ -135,8 +160,11 @@ export class CampusMap {
       pen.stroke()
     }
     for(const [id,,p] of data.buildings){
-      outline(p)
-      for(const hole of data.courts[id]??[]){
+      if(id===formerEleven)continue
+      const footprint=id===formerEight?dorm14Plan:dormOutline(id,buildingOutline(id,p))
+      outline(id==='1383210125'?waterTower:villaOutlines.get(id)??footprint)
+      // Detached annexes and station shafts share the main building's fill.
+      for(const hole of id===exitA?shafts:villaAnnexes.get(id)??data.courts[id]??[]){
         pen.closePath()
         pen.moveTo(...hole[0])
         for(const [x,z] of hole)pen.lineTo(x,z)
@@ -144,7 +172,9 @@ export class CampusMap {
       }
       // Share the historic models' footprints, including the two halls flanking the library.
       const historic=customFootprints.has(id)
-      pen.fillStyle=historic?'#447473':modernIds.has(id)||collegeIds.has(id)?'#5a867a':villaIds.has(id)?'#a46b50':'#acac92'
+      const name=data.buildingInfo[id]?.name??''
+      const refined=buildingModel(id,name)!=='context'
+      pen.fillStyle=historic?'#447473':villaIds.has(id)?'#a46b50':refined?'#5a867a':'#acac92'
       pen.fill('evenodd')
       pen.strokeStyle=historic?'#345f56':'#93977f'
       pen.lineWidth=1.07
@@ -191,7 +221,7 @@ export class CampusMap {
     ctx.fill()
     ctx.restore()
   }
-  full(container:HTMLElement,results:Place[],onPoint:(x:number,z:number)=>void,district?:Place['district']) {
+  full(container:HTMLElement,results:Place[],onPoint:(x:number,z:number)=>void,district?:Place['district'],query='') {
     container.replaceChildren(document.createElement('canvas'))
     const region=district??(results.length&&results.every(p=>p.district===results[0].district)?results[0].district:undefined)
     const mixed=!region&&results.some(p=>p.group==='schools')
@@ -211,12 +241,13 @@ export class CampusMap {
     // Offset only the badges, retaining an accurate point on the ground plan.
     const callouts:Record<string,V2>={
       dorm:[43,42],library:[45,19],admin:[61,57],sakura:[52,46],science:[65,31],
-      gym:[31,48],arts:[56,23],law:[35,29],field:[63,44],
+      gym:[31,48],arts:[56,23],law:[35,29],club:[24,27],butterfly:[76,19],field:[63,44],
+      lida:[48,86],hydraulics:[68,68],yage:[32,10],meicao:[47,58],gengzi:[37,86],
       tower:[90,64],villas:[88,82],pavilion:[34,60],lingbo:[92,13],kunpeng:[32,38],
       wanlin:[51,58],lake:[42,41],central:[49,76],zall:[12,48],ziqiang:[18,68],
-      quad:[36,78],greenhouse:[32,61],
+      quad:[36,78],greenhouse:[32,61],guiyuan:[21,38],meiyuan:[64,68],
       teaching1:[59,57],teaching2:[40,34],teaching3:[23,28],teaching4:[47,54],
-      teaching5:[34,67],teaching6:[24,47],
+      teaching5:[34,67],teaching6:[24,47],urban:[58,19],
     }
     const groundPoint=(u:V2,v:V2)=>{
       const x=u[0]*canvas.width/100,y=u[1]*canvas.height/100
@@ -283,15 +314,18 @@ export class CampusMap {
     results.forEach(p=>{
       const i=places.indexOf(p)
       const pin=document.createElement('button')
-      const anchor=percent(p.pin[0],p.pin[2])
-      const target=region?schools[p.id]:freePosition(mixed?anchor:callouts[p.id]??anchor,used)
+      const part=namedView(p,query),title=part?.venue?.title??p.title
+      const point=part?.venue?.pin??part?.target??p.pin
+      const anchor=percent(point[0],point[2])
+      const target=part?freePosition(anchor,used):region?schools[p.id]:freePosition(mixed?anchor:callouts[p.id]??anchor,used)
       used.push(target)
       if(Math.hypot(target[0]-anchor[0],target[1]-anchor[1])>.5)groundPoint(anchor,target)
       pin.setAttribute('style',style(target))
       pin.className='map-pin'+(this.nav.selected?.id===p.id?' selected':'')
       pin.dataset.place=p.id
-      pin.setAttribute('aria-label','地图上的'+p.title)
-      pin.title=p.title
+      if(part)pin.dataset.part=part.slug
+      pin.setAttribute('aria-label','地图上的'+title)
+      pin.title=title
       pin.textContent=String(i+1)
       container.append(pin)
     })

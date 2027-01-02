@@ -5,7 +5,7 @@ import { random, shade, TAU, type V3 } from './math.ts'
 import { type CampusData } from './terrain.ts'
 import type { WalkingSurface } from './walking.ts'
 
-export const LAKE_LEVEL=10.096
+export const LAKE_LEVEL=8.597
 const paving=0xd8c4a6, ledge=0xc3b7a0, rail=0x52625b
 const mint=0xa9e0dc, white=0xeaf9ee
 
@@ -30,12 +30,10 @@ function willow(m:Model,x:number,z:number,angle:number,seed:number) {
           const t:V3=[u-.18,low,v+.32]
           m.beam(p,q,.32,green,4,.259,Skin.foliage)
           m.beam(q,t,.262,green,4,.029,Skin.foliage)
-          m.detail(()=>{
-            for(let k=0;k<2;k++) {
-              const b=v+r()*.74
-              m.beam([u+.12,up+.29,b],[u-.21,low-.13+r(),b-.04],.062,green,3,.014,Skin.foliage)
-            }
-          })
+          for(let k=0;k<2;k++) {
+            const b=v+r()*.74,end=low-.13+r()
+            m.detail(()=>m.beam([u+.12,up+.29,b],[u-.21,end,b-.04],.062,green,3,.014,Skin.foliage))
+          }
         }
       })
     }
@@ -43,38 +41,67 @@ function willow(m:Model,x:number,z:number,angle:number,seed:number) {
   })
 }
 
+/** A high central column, a crown of upright jets, then a lower ring of
+ * parabolic streams. The arcs return to the same level as the lily pads. */
 function fountain(m:Model) {
   const rand=random(46)
   m.at(-111.7,LAKE_LEVEL,253.3,0,()=>{
-    m.column(0,-.04,0,2.26,.22,0x819b92,20)
-    m.column(0,.18,0,1.94,.045,0x527574,20)
-    for(let i=0;i<16;i++) {
-      const a=i*TAU/16
-      m.at(0,0,0,a,()=>{
-        const reach=i%2?4.03:5.62,apex=i%2?1.89:3.56
-        // Each jet follows a separate parabolic arc.
-        const pt=(t:number):V3=>[0,.017+.26*(1-t)+apex*4*t*(1-t),1.51+reach*t]
-        m.column(0,.21,1.51,.133,.17,rail,6,.089)
-        for(let j=0;j<11;j++){
-          const u=j/11,v=(j+1)/11
-          m.beam(pt(u),pt(v),.052+.019*u,j%3===1?white:mint,4,.052+.019*v)
-          if(j>4)m.detail(()=>{
-            const [x,y,z]=pt(u)
-            m.ellipsoid(x+rand()*.24-.12,y+.15*rand(),z+.22,.054,.103,.057,white,4,3)
-          })
-        }
-        m.ellipsoid(0,.031,reach+1.5,.41,.115,.71,white,6,3,true)
-        m.ellipsoid(-.15,.097,reach+1.62,.15,.192,.34,0xc4e5dc,6,3,true)
-        m.beam([0,.17,.54],[0,5.88+rand(),.1],.092,mint,5,.059)
-        m.beam([0,5.26,.19],[0,6.72+rand(),.48],.099,white,4,.022)
+    m.column(0,-.117,0,2.721,.15,0x678e84,32)
+    m.column(0,.033,0,2.55,.036,0x9eb5a8,32)
+    m.column(0,.052,0,.553,12.368,white,16,.389,Skin.spray)
+    m.ellipsoid(0,10.531,0,.662,2.833,.635,white,10,5,false,Skin.spray)
+    m.column(0,.044,0,3.32,.268,mint,28,2.467,Skin.spray)
+    for(let i=0;i<24;i++){
+      const t=i*TAU/24
+      m.at(0,0,0,t,()=>{
+        const peak=12.56+rand()*.966,r=rand()*.362,z=.26+rand()*.41
+        const high=4.722+.987*rand()
+        const col=i%3?0xf0f9f5:0xdaf6f1
+        m.beam([0,.05,r],[0,peak,.17*r],.081,col,4,.049,Skin.jet)
+        m.beam([0,peak-.6,.12*r],[0,peak-1.319,z],.036,white,4,.007,Skin.spray)
+        m.column(0,.057,2.291,.082,.142,rail,6,.047)
+        m.beam([0,.172,2.291],[.05,high,2.219+z*.146],.057,col,4,.083,Skin.jet)
+        m.beam([.044,.142,2.14],[.08,high-.1,2.286],.249,white,6,.181,Skin.spray)
+        // Diverging, broken spray outside the two spouts.
+        m.detail(()=>{
+          const drop=random(5328+i)
+          for(let j=0;j<42;j++){
+            const centre=j%2===0
+            const height=centre?peak:high
+            const a=drop(),fall=a*a
+            const u=centre?(.062+fall*.327):2.26
+            const gap=.087+a*(centre?.628:.419)
+            const h=height*(1-.9*fall),size=.024+drop()*.051
+            const x=(drop()-.5)*gap,rho=u+(drop()-.37)*gap
+            m.beam([x,h,rho],[x+.012,h-size*(1.42+3.5*a),rho+.043],size,col,3,size*.343,Skin.spray)
+          }
+          if(i%2===0){
+            m.beam([.05,high-.366,2.22],[-.106,2.66,2.69],.023,white,3,.044,Skin.jet)
+            m.beam([.12,peak-.21,.15],[-.03,7.1,.43],.037,col,3,.021,Skin.jet)
+          }
+        })
       })
     }
-    for(const radius of [3.6,5.79,7.23,7.63,8.65,11.24]){
-      const n=56
-      for(let i=0;i<n;i++) {
-        if(rand()<.21)continue
-        const p=(t:number):V3=>[Math.sin(t*TAU/n)*radius,.018,Math.cos(t*TAU/n)*radius]
-        m.beam(p(i),p(i+1),.031,0x9dcdc0,4)
+    for(let i=0;i<36;i++){
+      const reach=6.543+rand()*.307,apex=1.582+rand()*.29
+      const pt=(t:number):V3=>[0,.064*(1-t)+apex*4*t*(1-t),3.044+(reach-3.044)*t]
+      m.at(0,0,0,TAU*i/36,()=>{
+        for(let j=0;j<10;j++)m.beam(pt(j/10),pt((j+1)/10),.031,i%3?white:mint,3,.031,Skin.jet)
+        m.ellipsoid(0,.04,reach,.319,.112,.349,white,5,3,true,Skin.jet)
+        m.detail(()=>{
+          const rand=random(50+i)
+          for(let j=0;j<7;j++){
+            const t=.46+rand()*.58,[,y,z]=pt(t)
+            m.ellipsoid((rand()-.5)*.242,Math.max(.122,y-.069+.28*rand()),z-.112,.024,.048,.027,white,4,2)
+          }
+        })
+      })
+    }
+    for(const radius of [2.18,2.62,3.28,6.594,6.91,7.62,9.82]){
+      for(let i=0;i<64;i++) {
+        if(rand()<(radius<7?.211:.468))continue
+        const p=(t:number):V3=>[Math.sin(t*TAU/64)*radius,.017,Math.cos(t*TAU/64)*radius]
+        m.beam(p(i),p(i+1),.036,radius<3?white:mint,4)
       }
     }
   })
@@ -82,6 +109,26 @@ function fountain(m:Model) {
 
 function waterLilies(m:Model) {
   const r=random(3642)
+  // A dense, elongated patch rises above the smaller floating pads. Vary
+  // leaf tilt and leave a notch between the two margins of each blade.
+  for(const [x,z,w,d,a,n] of [[-86.62,245.83,6.922,14.611,.296,579],[-118.04,230.54,6.8,2.63,0,93]]){
+    m.at(x,LAKE_LEVEL,z,a,()=>{
+      for(let i=0;i<n;i++){
+        const angle=TAU*r(),rho=Math.sqrt(r()),u=w*rho*Math.sin(angle),v=d*rho*Math.cos(angle)
+        const radius=.33+r()*.29,y=.151+.614*(1-rho*rho)+r()*.475
+        const col=shade(i%3?0x548034:0x88a248,.812+.31*r())
+        m.at(u,0,v,TAU*r(),()=>{
+          m.beam([0,0,0],[0,y,0],.014,0x4e692f,3,.017)
+          const tilt=(r()-.5)*radius*1.4
+          const p=(j:number):V3=>{
+            const a=.124+j*(TAU-.248)/9
+            return [Math.sin(a)*radius,y+.117+tilt*Math.cos(a)+.037*Math.sin(3*a),Math.cos(a)*radius]
+          }
+          for(let j=0;j<9;j++)m.tri([0,y,0],p(j),p(j+1),col,Skin.foliage)
+        })
+      }
+    })
+  }
   for(const [x,z] of [[-79,224],[-71.6,255],[-108,287.6],[-147,232.8],[-134.9,223.7]]) {
     for(let i=0;i<48;i++) {
       const a=r()*TAU,d=3.97*Math.sqrt(r()),u=x+Math.cos(a)*d,v=z+Math.sin(a)*d
@@ -96,10 +143,10 @@ function waterLilies(m:Model) {
   }
 }
 
-export function jianLake(m:Model,data:CampusData,surface:WalkingSurface) {
+export function jianLake(m:Model,data:CampusData,surface:WalkingSurface,water=m) {
   const pts=data.grounds.find(([key])=>key==='落英湖')![1]
   const loop=pts.slice(0,-1)
-  m.polygon(loop,LAKE_LEVEL,0x478f8c,Skin.lake)
+  water.polygon(loop,LAKE_LEVEL,0x478f8c,Skin.lake)
   // Repeat the adjacent vertices to close the mitres at the first corner.
   const border=new Road('环湖步道',[loop[loop.length-1],...pts,pts[1]],3.25,false)
   for(let i=1;i<=loop.length;i++) {
@@ -111,25 +158,77 @@ export function jianLake(m:Model,data:CampusData,surface:WalkingSurface) {
     const strip=(a:number,b:number,y:number,c:number,kind=0)=>{
       m.quad(pt(start,b,y),pt(end,b,y),pt(end,a,y),pt(start,a,y),c,kind,end-start,b-a)
     }
-    strip(-1.41,.12,LAKE_LEVEL+.003,0x589f93,Skin.lake)
-    strip(-.11,4.19,10.138,paving,Skin.paving)
-    strip(3.82,4.19,10.157,ledge)
-    strip(-.18,.43,10.291,0xe5d6b9,Skin.stone)
-    for(const side of [-.18,.43,4.19])m.quad(pt(start,side,9.98),pt(end,side,9.98),
-      pt(end,side,side>1?10.16:10.29),pt(start,side,side>1?10.16:10.29),0x938c75,Skin.stone,end-start,.39)
-    m.detail(()=>{
-      for(let at=start+.7;at<end-.1;at+=1.38)m.quad(pt(at,-.18,10.3),pt(at,.42,10.3),pt(at+.027,.42,10.3),pt(at+.027,-.18,10.3),0x928875)
-    })
-    // Low waterside railings on the steep bank. Leave the north shore open.
-    if([10,12].includes(i)){
-      const n=Math.ceil((end-start)/3.8)
-      for(let j=0;j<=n;j++){
-        const p=pt(start+(end-start)*j/n,.14,10.28)
-        m.column(...p,.09,.92,rail,7,.065)
-        m.column(p[0],p[1]+.89,p[2],.105,.078,0xd8b17b,7)
-        surface.obstacle(p[0],p[2],.09)
-      }
-      for(const y of [10.68,11.14])m.beam(pt(start,.14,y),pt(end,.14,y),.051,rail,5)
+    // Light stone parapet on the high bank. In photographs the lower,
+    // column-supported walk has a dark open metal railing instead.
+    const stone=i>=5&&i<=25
+    const depth=end-start
+    const wall=(v:number,y:number,h:number,c:number,skin:number=Skin.granite)=>{
+      m.quad(pt(start,v,y),pt(end,v,y),pt(end,v,h),pt(start,v,h),c,skin,depth,h-y,.74)
+    }
+    strip(-.119,4.19,10.138,paving,Skin.paving)
+    strip(3.82,4.19,10.157,ledge,Skin.granite)
+    wall(4.19,9.98,10.16,0x938c75)
+    if(stone) {
+      wall(.01,LAKE_LEVEL-.187,9.919,0xa3987e,Skin.rubble)
+      wall(-.03,9.89,10.121,0x9f9481,Skin.ashlar)
+      wall(-.144,10.076,10.215,0xa67659)
+      wall(.487,10.128,10.215,0xa67659)
+      strip(-.145,.487,10.215,0xb08768,Skin.granite)
+      strip(-.145,-.024,10.076,0x84604c)
+    }else{
+      wall(.012,LAKE_LEVEL-.139,9.79,0x6e7163,Skin.render)
+      wall(-.135,9.771,10.171,0x87877a,Skin.render)
+      strip(-.135,.401,10.174,0xb9b5a4,Skin.granite)
+      strip(-.134,.019,9.771,0x6b625a)
+      strip(1.139,1.283,10.153,0xbca580,Skin.granite)
+    }
+    const n=Math.max(1,Math.round(depth/(stone?2.003:1.908)))
+    const iron=0x495653,body=0xd4cbb7
+    for(let j=0;j<n;j++){
+      const a=start+depth*j/n,b=start+depth*(j+1)/n
+      const [x,z]=border.point(a,.089),[u,v]=border.point(b,.089)
+      const w=Math.hypot(u-x,v-z),angle=Math.atan2(z-v,u-x)
+      m.at(x,0,z,angle,()=>{
+        if(stone||i===26&&j===0){
+          m.box(0,10.201,0,.24,.914,.249,body,Skin.granite,.787)
+          m.box(0,11.109,0,.217,.046,.227,0xb9b3a2,Skin.granite)
+          m.box(0,11.153,0,.248,.19,.258,body,Skin.granite,.913)
+          m.detail(()=>{
+            m.box(0,11.34,0,.224,.027,.235,body,Skin.granite)
+            m.box(0,11.361,0,.19,.016,.201,body,Skin.granite)
+            for(const side of [-1,1]){
+              m.box(0,11.174,side*.131,.186,.135,.017,0xaea597,Skin.granite)
+              m.box(0,11.186,side*.14,.164,.11,.014,body,Skin.granite)
+            }
+          })
+        }else {
+          m.box(0,10.169,0,.101,.997,.102,iron,Skin.metal)
+          m.box(0,11.149,0,.131,.068,.132,iron,Skin.metal)
+        }
+        if(stone){
+          m.box(w*.5,10.212,0,w,.429,.129,0xcec3b1,Skin.granite,.859)
+          m.box(w*.5,10.622,0,w,.062,.146,body,Skin.granite)
+          m.box(w*.5,10.912,0,w,.131,.159,body,Skin.granite,.88)
+          const count=w>1.52?2:1
+          for(let k=1;k<=count;k++){
+            const s=k*w/(count+1)
+            m.box(s,10.665,0,.189,.265,.107,body,Skin.granite,.768)
+            m.detail(()=>{
+              for(const y of [10.683,10.868])m.box(s,y,0,.234,.056,.129,body,Skin.granite)
+              m.box(s,10.733,0,.28,.109,.131,body,Skin.granite)
+            })
+          }
+        }else{
+          if(j%2===0)m.box(0,LAKE_LEVEL-.121,-.201,.318,1.337,.299,0xb3af9d,Skin.render,.61)
+          m.box(w*.5,10.97,0,w,.081,.097,iron,Skin.metal)
+          for(const h of [10.246,10.832])m.box(w*.5,h,0,w,.036,.049,iron,Skin.metal)
+          m.detail(()=>{
+            const count=Math.max(3,Math.round(w/.157))
+            for(let k=1;k<count;k++)m.box(k*w/count,10.256,0,.03,.586,.032,iron,Skin.metal)
+          })
+        }
+      })
+      surface.obstacle(x,z,stone?.136:.078)
     }
   }
   for(const [i,[x,z]] of [[-151.7,222.4],[-131.5,215.4],[-108.4,214.6],[-90,217.7],[-77,215.5],
@@ -143,6 +242,13 @@ export function jianLake(m:Model,data:CampusData,surface:WalkingSurface) {
   }
   for(const [x,z] of [[-101,218.4],[-144.7,218.6],[-138.4,269.7],[-109,298.4],[-74,278.4],[-61.8,257.4]]) {
     lamp(m,x,10.08,z)
+    m.at(x,10.08,z,0,()=>{
+      for(let j=0;j<4;j++)m.at(0,0,0,j*Math.PI/2,()=>{
+        m.beam([0,3.47,0],[0,3.72,.576],.046,0x45544e,5)
+        m.column(0,3.706,.564,.107,.174,0x45544e,7,.176)
+        m.ellipsoid(0,4.041,.564,.247,.247,.247,0xfff3c7,7,4)
+      })
+    })
     surface.obstacle(x,z,.15)
   }
   // The mapped Luoying Lake bus stop beside Xuefu Road.

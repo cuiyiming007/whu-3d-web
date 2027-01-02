@@ -1,0 +1,69 @@
+import { Model } from './mesh.ts'
+import { random } from './math.ts'
+
+// Broad horizontal strokes in the top row of the carved wooden plaque.
+// Use the same skeleton for the two occurrences of 馆 below.
+const first=[
+  'M153 220Q156 214 163 216L249 218 M202 208L200 240 M194 221Q171 239 138 241 M205 224Q238 230 256 243 M171 250Q192 239 222 246L195 260 M124 272Q143 261 266 269 M193 255Q224 305 158 290',
+  'M319 218L337 228 M303 246Q315 240 333 244Q342 246 326 261L334 269L329 278 M289 284Q304 271 354 284Q405 299 438 291 M355 237Q360 232 422 236 M386 217Q391 262 348 276 M384 245L419 277',
+  'M459 248Q467 239 523 241 M498 223L493 266 M473 269Q482 263 513 267L514 289Q491 288 476 294L474 269 M542 219Q542 244 521 257 M536 243L584 244 M556 248Q561 290 516 303 M532 262Q572 295 604 298',
+  'M655 223Q680 227 742 223L741 243L661 241 M656 222Q663 292 623 299 M664 262Q699 259 768 266 M709 251L707 278 M678 279L679 306Q702 301 747 307L750 281Q732 284 678 279',
+]
+const bold=[
+  'M200 211L199 227 M130 268L146 266 M205 265Q249 267 268 267L262 273Q240 269 227 267 M203 268Q212 309 161 291',
+  'M318 219L325 225 M309 244Q328 240 338 249 M385 218Q391 251 370 263 M296 281Q310 274 353 284 M366 288Q409 300 434 292Q426 312 379 292',
+  'M463 245L480 242 M499 224L495 259 M476 268L477 295 M516 269L514 288 M542 219Q545 240 529 250 M559 268Q556 289 526 301 M562 284Q588 299 600 299Q594 307 585 302',
+  'M656 222Q668 301 623 299 M739 225L741 243 M709 253L708 273 M747 282L747 306 M681 281L682 305 M717 264L767 265L759 268',
+]
+const hall='M473 348Q468 359 449 366 M467 359Q483 351 480 362 M472 367L469 399L486 389 M513 348L514 356 M492 373L493 357L537 358L538 371 M505 369L503 402L530 402L531 389L503 386 M504 369L526 369L525 379L506 379'
+const lower=[
+  'M253 356L279 353 M271 343L267 397 M270 356Q258 375 245 379 M271 360L282 375 M288 352L330 354 M305 344L306 353 M300 359L286 365 M314 360L325 366 M310 368Q301 388 279 392 M296 372Q320 392 335 392L327 396',
+  'M369 352L370 371L421 371L423 354L371 353 M395 344Q400 405 347 392 M375 377Q409 393 438 395L431 399',
+  hall,'M553 361Q572 358 585 351 M600 351Q614 356 642 365L636 370 M577 372Q592 367 618 376Q629 380 612 397Q606 407 595 401 M601 375Q585 398 556 400',
+  hall,
+]
+function plaque(c:CanvasRenderingContext2D) {
+  c.scale(c.canvas.width/826,c.canvas.height/522)
+  const rand=random(74)
+  for(let i=0;i<126;i++){
+    const x=rand()*804,y=rand()*528
+    c.fillStyle=i%3?'rgba(64,27,5,.121)':'rgba(254,204,121,.15)'
+    c.fillRect(x,y,Math.min(815-x,rand()*197),.73+rand()*1.4)
+  }
+  c.strokeStyle='#472b18'
+  c.lineWidth=3.2
+  for(const x of [1,-1])for(const y of [1,-1]){
+    c.save()
+    c.translate(x<0?826:0,y<0?522:0)
+    c.scale(x,y)
+    c.stroke(new Path2D('M414 15H45V27H32V15H16V24H26V20 M42 21H38 M15 263V45H27V32H15V42H22V38 M26 32V26H32V32Z'))
+    c.restore()
+  }
+  c.transform(1,-.021,.034,1,-50,-47)
+  c.lineCap='round'
+  c.lineJoin='round'
+  const pen=(d:string,w:number)=>{
+    const p=new Path2D(d)
+    c.lineWidth=w+2
+    c.strokeStyle='#5c3217'
+    c.stroke(p)
+    c.lineWidth=w
+    c.strokeStyle='#28161a'
+    c.stroke(p)
+  }
+  for(const d of first)pen(d,8.3)
+  for(const d of bold)pen(d,12.9)
+  pen('M138 365L239 366',4.3)
+  for(const [i,d] of lower.entries()){
+    c.save()
+    if(i===4)c.translate(205,4)
+    pen(d,6.46)
+    c.restore()
+  }
+}
+
+export function doorPlate(m:Model,x:number,y:number,z:number){
+  m.box(x,y-.204,z+.051,.623,.411,.081,0xb07433)
+  m.box(x,y-.195,z+.096,.61,.389,.022,0xf8b451)
+  m.label(x,y,z+.116,.603,.382,'李达故居\n—校史馆分馆','#341612','transparent',undefined,plaque)
+}

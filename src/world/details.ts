@@ -24,6 +24,7 @@ interface RoofStyle {
   crossing?: boolean
   simple?: boolean
   lightwell?: boolean
+  soffit?: number
 }
 
 /** Curved glazed-tile slopes with a flared skirt, exposed gables and roll ends. */
@@ -43,7 +44,13 @@ export function roof(m: Model, x: number, y: number, z: number, w: number, d: nu
   }
   function face(side: boolean) {
     const ts=side?runs.filter(t=>t<=cut):runs
-    const pt=(t: number,u:number):V3 => side ? [deep*(1-t)*u,at(t,1)[1] * Math.pow(Math.abs(u),5)+at(t,0)[1]*(1-Math.pow(Math.abs(u),5)),outer(t)] : at(t,u)
+    const pt=(t:number,u:number):V3=>{
+      if(!side)return at(t,u)
+      // At a full hip the end slope closes at one ridge tip.
+      if(t===1)return [0,at(1,1)[1],outer(1)]
+      const f=Math.abs(u)**5
+      return [deep*(1-t)*u,at(t,1)[1]*f+at(t,0)[1]*(1-f),outer(t)]
+    }
     for (let j=1;j<ts.length;j++) {
       const t0=ts[j-1],t1=ts[j]
       for(let i=0;i<segments;i++) {
@@ -58,9 +65,11 @@ export function roof(m: Model, x: number, y: number, z: number, w: number, d: nu
         m.vertex(p,n,color,Skin.roof,u0,v0)
         m.vertex(q,n,color,Skin.roof,u1,v0)
         m.vertex(r,n,color,Skin.roof,r[0],v1)
-        m.vertex(s,n,color,Skin.roof,s[0],v1)
         m.face(k,k+1,k+2)
-        m.face(k,k+2,k+3)
+        if(!side||t1!==1){
+          m.vertex(s,n,color,Skin.roof,s[0],v1)
+          m.face(k,k+2,k+3)
+        }
         if (j===1) {
           m.quad([p[0],p[1]-.24,p[2]],[q[0],q[1]-.24,q[2]],q,p,jade,Skin.grille, (q[0]-p[0])*3.6,1)
           m.beam(p,q,radius*.50,shade(color,1.25),5)
@@ -96,9 +105,9 @@ export function roof(m: Model, x: number, y: number, z: number, w: number, d: nu
     }
   }
   m.at(x,y,z,0,()=>{
-    m.box(0,-.48,0,w*.88,.50,d*.86,walnut)
-    m.box(0,-.24,0,w*.94,.22,d*.93,shade(band,.86))
-    m.box(0,-.12,0,w*.97,.16,d*.96,jade)
+    m.box(0,-.48,0,w*.88,.50,d*.86,style.soffit??walnut)
+    m.box(0,-.24,0,w*.94,.22,d*.93,shade(style.soffit??band,.86))
+    m.box(0,-.12,0,w*.97,.16,d*.96,style.soffit??jade)
     turns.forEach((a,i)=>m.at(0,0,0,a,()=>face(i%2===1 && !crossing)))
     if(style.lightwell) {
       const [a,h,b]=at(.68,1)
@@ -233,4 +242,40 @@ export function arcadeHall(m: Model, w: number, h: number, d: number, floors: nu
   })
   if(w<d) m.at(0,0,0,Math.PI/2,()=>roof(m,0,h+.42,0,d+3.2,w+3.4,Math.min(6.4,w*.31),{lift}))
   else roof(m,0,h+.42,0,w+3.2,d+3.4,Math.min(6.4,d*.31),{lift})
+}
+
+export function palm(m:Model,x:number,z:number,h:number,level=0,scale=1) {
+  const y=h+level
+  m.column(x,level,z,.206*scale,h,0x745e48,7,.146*scale,Skin.rubble)
+  const leaf=(a:number,d:number,w:number,t:number):V3=>[
+    x+(Math.sin(a)*d+Math.cos(a)*w)*scale,y+t*scale,z+(Math.cos(a)*d-Math.sin(a)*w)*scale]
+  for(let i=0;i<14;i++){
+    const a=i*2.4,h=1.371-.087*i
+    const b=leaf(a,.747,0,h*.73)
+    m.beam([x,y,z],b,.031*scale,0x6b7941,4)
+    for(const s of sides){
+      const c=leaf(a,1.353,.316*s,h)
+      const d=leaf(a,1.622,0,h-.336)
+      m.tri(b,c,d,i%2?0x496b39:0x3b6337)
+      m.detail(()=>{
+        for(let j=0;j<5;j++){
+          const u=leaf(a,1.107+.1*j,.29*s,h-.089)
+          const v=leaf(a,1.29+.134*j,(.527-.039*j)*s,h-.351-.061*j)
+          m.tri(b,u,v,0x668646)
+        }
+      })
+    }
+  }
+}
+
+export function hedge(m:Model,x:number,z:number,w:number,d:number,h:number,y:number){
+  m.box(x,y+.029,z,w,h*.532,d,0x55703d,Skin.foliage,.67,true)
+  m.detail(()=>{
+    const a=w>d?w:d,b=Math.min(w,d),n=Math.ceil(a/.416)
+    line(n,a-.398,(t,i)=>{
+      const r=.941+.139*Math.sin(i*13.265+x)
+      m.ellipsoid(x+(w>d?t:0),y+h*.663,z+(w>d?0:t),w>d?.451:b*.569,h*.434*r,
+        w>d?b*.573:.451,shade(0x638346,r),7,4,false,Skin.foliage)
+    })
+  })
 }

@@ -9,6 +9,35 @@ export function onPier(u:number,y:number,v:number):V3 {
   return [x,y,z]
 }
 
+// Viewed from East Lake. The pedestrian entrance runs through the gatehouse
+// at the right, on the axis of the western zebra crossing.
+export const LAKE_GATE=new Frame(...PIER.world(-66.54,56.2),PIER.yaw+Math.PI+.067)
+export const gateGrade=PROMENADE+.045
+export function atLakeGate(u:number,y:number,v:number):V3 {
+  const [x,z]=LAKE_GATE.world(u,v)
+  return [x,y+gateGrade,z]
+}
+// The tiled passage is level under the flat roof. Beyond the guard room it
+// slopes down to the mapped path, which is lower than the built-up bank.
+export function passageHeight(v:number) {
+  return -Math.max(0,-6.23-v)*.084
+}
+export function forecourtHeight(v:number) {
+  return -.019-Math.max(0,-v-.71)*.038
+}
+export function gateCourt(x:number,z:number) {
+  if(Math.abs(x-LAKE_GATE.x)>34||Math.abs(z-LAKE_GATE.z)>25)return
+  const [u,v]=LAKE_GATE.local(x,z)
+  if(v< -11.28||v>6.92||u< -29||u>22)return
+  if((u< -6.37||u>5.82)&&Math.abs(v)<(u< -6.37&&u> -15.8?.66:.43))return null
+  if(u>=-6.37&&u<=5.82){
+    if(v>=-1.02&&v<.89&&u<2.07)return null
+    if(u>=-.42&&v>=-6.95&&v<.59&&(u<2.07||u>3.421))return null
+  }
+  if(u>=1.705&&u<=3.766)return gateGrade+passageHeight(v)
+  if(u>=-8.085&&u<1.705&&v>=-9.38)return gateGrade+forecourtHeight(v)
+}
+
 export const stairs=[
   {u:-71.48,half:2.57,foot:29.22,top:33.44},
   {u:.28,half:3.46,foot:27.2,top:30.46},

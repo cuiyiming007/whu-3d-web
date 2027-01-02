@@ -1,14 +1,16 @@
 import * as T from 'three'
-import { overview, place, places, type Place } from './places.ts'
-import { type V2, RAD, clamp, lerp, smooth, TAU } from './world/math.ts'
+import { overview, place, places, type DetailView, type Place } from './places.ts'
+import { type V2, type V3, RAD, clamp, lerp, smooth, TAU } from './world/math.ts'
 import type { WalkingSurface } from './world/walking.ts'
 import type { Relief } from './world/terrain.ts'
-import { kunpengWalk, libraryWalk, pathFrom, pierWalk, terraceWalk, trailView } from './world/trails.ts'
+import { enlaiWalk, kunpengWalk, libraryWalk, pathFrom, pierWalk, scienceWalk, terraceWalk, trailView } from './world/trails.ts'
 import type { Road } from './world/streets.ts'
 import { DECK, onPier } from './world/lingboPlan.ts'
 
+type FrameInsets=[left:number,right:number,top:number,bottom:number]
 type Pose = {
   eye:T.Vector3, yaw:number, angle:number, range:number, fov:number
+  shiftX?:number,shiftY?:number
 }
 type Flight = { start:number,duration:number,from:Pose,to:Pose,arc:number }
 const vec=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
@@ -20,9 +22,13 @@ export class Navigation {
   walking=false
   autoWalk=false
   selected?:Place
+  detail?:DetailView
+  get closeup(){return !!this.detail}
   focused = new T.Vector3()
   joystick:V2=[0,0]
   changed=()=>{}
+  cardInset?:()=>number
+  clearFrame?:()=>FrameInsets|undefined
   panStarted=()=>{}
   enabled=true
   dirty=true
@@ -35,7 +41,7 @@ export class Navigation {
   private deadline=0
   private needsFine=false
   private prev=0
-  private returnView?:{pose:Pose,point?:Place,preset:boolean}
+  private returnView?:{pose:Pose,point?:Place,preset:boolean,detail?:DetailView}
   private preset=true
 
   constructor(private camera:T.PerspectiveCamera,private relief:Relief,private surface:WalkingSurface) {
@@ -43,7 +49,15 @@ export class Navigation {
     this.apply()
   }
   private aerial(place?:Place):Pose {
-    const {eye,target,fov}=place??overview
+    const view=this.detail??place
+    const {fov}=view??overview
+    // A narrow portrait crop can put the camera inside the building across
+    // the road. Fit the key details of that view from a closer angle.
+    const w=globalThis.innerWidth||1344,h=globalThis.innerHeight||840
+    const lower=w<=760&&h>550||w<460
+    const inset=lower||this.camera.aspect<1.17?this.detail?.portrait:undefined
+    const eye=inset?.eye??(view??overview).eye
+    const target=inset?.target??(view??overview).target
     const diff=vec(...eye).sub(vec(...target))
     const portrait=clamp((1.25-this.camera.aspect)/.85)
     const pitch=Math.atan2(diff.y,Math.hypot(diff.x,diff.z))
@@ -52,7 +66,64 @@ export class Navigation {
     let angle=pitch+portrait*(place?.id==='sakura'?.03:.095)
     if(!place&&portrait>.25)angle+=portrait*.03
     const lens=(fov??34)+portrait*(place?18:20)
-    if(place?.id==='lingbo')return this.pierView(yaw-.94*portrait,angle+.18*portrait,lens)
+    if(place?.id==='lingbo'&&!this.detail)return this.pierView(yaw-.94*portrait,angle+.18*portrait,lens)
+    if(view?.frame) {
+      const stone=this.closeup&&place?.id==='kunpeng'
+      const left=lower?.07:clamp((h<=550?239:w>1080?343:w>850?322:284)/w,.175,.522)
+      const right=lower?clamp(84/w,.117,.234):clamp(116/w,.084,.133)
+      const shortCard=lower&&w>530&&h<730&&this.closeup
+      const card=lower&&this.cardInset?.()
+      const bottom=lower?clamp((card?card+13:h<=700?281:341)/h,.309,.655):clamp(149/h,.167,.315)
+      const top=lower?clamp((shortCard?75:93)/h,.114,.183):clamp((h<=550?57:83)/h,.093,.218)
+      // For the narrow carving keep the orbit axis on the stone. The
+      // broader roof needs room for its corners to clear the controls.
+      const centered=stone&&!lower&&w>=970
+      const margin=centered?Math.min(left,.283):left
+      // A bottom card on a short display can put a camera below a flight
+      // of steps or across the street. Widen the lens before moving back,
+      // then refit from above the actual ground at the new position.
+      const tight=lower&&this.closeup?clamp(((shortCard?.19:top)+bottom-.55)/.16):0
+      let aperture=Math.min(84,lens+tight*(1-portrait*.8)*24)
+      const shift=Math.atan((bottom-top)*Math.tan(aperture*RAD/2))
+      angle+=tight*clamp(.37-angle,0,.3)*clamp((shift-portrait*.131)/.273)
+      const points=inset?.frame??view.frame
+      if(this.detail?.lookout){
+        // When scenery several hundred metres away shares the frame with
+        // a railing, stepping back changes the sightline. Aim into the
+        // unobstructed part of the screen from the actual roof instead.
+        const anchor=vec(...eye),back=this.back(yaw,pitch)
+        const side=vec(Math.cos(yaw),0,-Math.sin(yaw)),up=back.clone().cross(side)
+        let scale=Math.tan(aperture*RAD/2)
+        for(const p of points){
+          const d=vec(...p).sub(anchor),z=-d.dot(back)
+          scale=Math.max(scale,Math.abs(d.dot(up))/((1-top-bottom)*z),
+            Math.abs(d.dot(side))/((1-margin-right)*z*this.camera.aspect))
+        }
+        scale=Math.min(Math.tan(42*RAD),scale)
+        const pose={eye:anchor,yaw:yaw+Math.atan((margin-right)*scale*this.camera.aspect),
+          angle:pitch+Math.atan((bottom-top)*scale),range:diff.length(),fov:2*Math.atan(scale)/RAD}
+        const fitted=this.fitLookout(pose,points,margin,right,top,bottom)
+        if(fitted.fits)return fitted.pose
+        const area=this.clearFrame?.()
+        return area?this.shiftView({eye:anchor,yaw,angle:pitch,range:diff.length(),fov:lens},points,area):fitted.pose
+      }
+      const fit=()=>this.framePoints(target,points,yaw,angle,aperture,margin,centered?margin:right,top,bottom)
+      let pose=fit()
+      const limit=this.detail?.maxRange
+      for(let i=0;i<12;i++){
+        const {eye,range}=pose
+        if(limit&&range>limit+.02&&aperture<84){
+          aperture=Math.min(84,Math.atan(Math.tan(aperture*RAD/2)*(range+.051)/limit)*2/RAD)
+          pose=fit()
+          continue
+        }
+        const dy=this.relief.meshHeight(eye.x,eye.z)+1.27-eye.y
+        if(dy<=0)break
+        angle+=Math.atan2(dy+.185,range)
+        pose=fit()
+      }
+      return pose
+    }
     const center=vec(...target)
     if(!place)center.y-=portrait*6
     else center.y-=portrait*range*.069
@@ -64,14 +135,93 @@ export class Navigation {
   private pierView(yaw:number,angle:number,fov:number):Pose {
     const w=globalThis.innerWidth||1344,h=globalThis.innerHeight||840
     const lowerCard=w<=760&&h>550||w<460
-    const vertical=Math.tan(fov*RAD/2),horizontal=vertical*this.camera.aspect
     const left=lowerCard?.066:Math.min(.41,(w>1080?336:w>850?296:259)/w)
     const right=clamp(96/w,.063,.185)
     const top=lowerCard?.217:.274, bottom=lowerCard?clamp(282/h,.34,.5):clamp(139/h,.21,.33)
-    const center=vec(...onPier(0,DECK,0)),back=this.back(yaw,angle)
-    const side=vec(Math.cos(yaw),0,-Math.sin(yaw)),up=back.clone().cross(side)
     const rim=[[-84,26],[-84,0],[-52,-27],[-3,-37],[4,-37],[54,-27],[83,0],[83,37],[0,24]]
-      .map(([u,v])=>vec(...onPier(u,DECK,v)).sub(center))
+      .map(([u,v])=>onPier(u,DECK,v))
+    const pose=this.framePoints(onPier(0,DECK,0),rim,yaw,angle,fov,left,right,top,bottom)
+    pose.range=(pose.eye.y-DECK)/Math.sin(angle)
+    return pose
+  }
+  /** At a fixed eye position, turning the camera changes the depth of
+   * each corner. Reproject the corners after each turn. The optical axis
+   * may still be inside an object even when one of its edges is hidden
+   * behind the information card. */
+  private fitLookout(pose:Pose,points:V3[],left:number,right:number,top:number,bottom:number) {
+    const rim=points.map(p=>vec(...p).sub(pose.eye))
+    const turn=(min:number,max:number,low:number,high:number)=>{
+      const a=Math.atan(low)-Math.atan(min),b=Math.atan(high)-Math.atan(max)
+      return a>b?(a+b)/2:clamp(0,a,b)
+    }
+    const solve=(fov:number)=>{
+      const v=Math.tan(fov*RAD/2),u=this.camera.aspect*v
+      const l=(2*left-1)*u,r=(1-2*right)*u,b=(2*bottom-1)*v,t=(1-2*top)*v
+      let {yaw,angle}=pose
+      for(let i=0;i<7;i++){
+        const back=this.back(yaw,angle)
+        const side=vec(Math.cos(yaw),0,-Math.sin(yaw)),up=back.clone().cross(side)
+        let x=Infinity,y=Infinity,X=-Infinity,Y=-Infinity
+        for(const p of rim){
+          const d=-p.dot(back)
+          if(d<=0)continue
+          const a=p.dot(side)/d,c=p.dot(up)/d
+          x=Math.min(x,a);X=Math.max(X,a)
+          y=Math.min(y,c);Y=Math.max(Y,c)
+        }
+        if(x>=l-.001&&X<=r+.001&&y>=b-.001&&Y<=t+.001)
+          return {pose:{...pose,angle,yaw,fov},fits:true}
+        yaw+=clamp(turn(x,X,l,r),-.129,.129)
+        angle+=clamp(turn(y,Y,b,t),-.129,.129)
+      }
+      return {pose:{...pose,angle,yaw,fov},fits:false}
+    }
+    let lo=pose.fov,hi=84
+    const initial=solve(lo)
+    if(initial.fits||lo>=hi)return initial
+    let best=solve(hi)
+    if(!best.fits)return best
+    for(let i=0;i<7;i++){
+      const mid=(lo+hi)*.5,next=solve(mid)
+      if(next.fits){hi=mid;best=next}
+      else lo=mid
+    }
+    return best
+  }
+
+  /** On very narrow screens use an off-axis projection. Moving the
+   * eye even a metre can put it behind a wall on the far side of a
+   * courtyard. Keeping the original axis also limits perspective skew. */
+  private shiftView(pose:Pose,points:V3[],[left,right,top,bottom]:FrameInsets):Pose {
+    const back=this.back(pose.yaw,pose.angle)
+    const side=vec(Math.cos(pose.yaw),0,-Math.sin(pose.yaw)),up=back.clone().cross(side)
+    let x0=0,y0=0,x1=0,y1=0
+    for(const point of points){
+      const p=vec(...point).sub(pose.eye)
+      const d=-p.dot(back)
+      if(d<=0)continue
+      const x=p.dot(side)/d,y=p.dot(up)/d
+      x0=Math.min(x0,x);x1=Math.max(x1,x)
+      y0=Math.min(y0,y);y1=Math.max(y1,y)
+    }
+    const a=this.camera.aspect
+    const u=(x1-x0)/(2*a*Math.max(.1,1-left-right))
+    const v=(y1-y0)/(2*Math.max(.1,1-bottom-top))
+    // The canvas extends under the controls. Permit up to 108° across
+    // the full height when 84° cannot fit the visible part of the view.
+    const scale=Math.min(Math.tan(54*RAD),Math.max(u,v,Math.tan(pose.fov*RAD/2)))
+    return {...pose,fov:2*Math.atan(scale)/RAD,
+      shiftX:(x0+x1)/(2*a*scale)-left+right,shiftY:(y0+y1)/(2*scale)-bottom+top}
+  }
+
+  /** Find the shortest camera distance that fits a set of world points
+   * between asymmetric screen margins, taking each point's depth into account. */
+  private framePoints(target:V3,points:V3[],yaw:number,angle:number,fov:number,
+                      left:number,right:number,top:number,bottom:number):Pose {
+    const vertical=Math.tan(fov*RAD/2),horizontal=vertical*this.camera.aspect
+    const center=vec(...target),back=this.back(yaw,angle)
+    const side=vec(Math.cos(yaw),0,-Math.sin(yaw)),up=back.clone().cross(side)
+    const rim=points.map(p=>vec(...p).sub(center))
     const fit=(axis:T.Vector3,min:number,max:number)=>{
       const low=Math.min(...rim.map(p=>p.dot(axis)+min*p.dot(back)))
       const high=Math.max(...rim.map(p=>p.dot(axis)+max*p.dot(back)))
@@ -81,7 +231,7 @@ export class Navigation {
     const b=fit(up,(2*bottom-1)*vertical,(1-2*top)*vertical)
     const d=Math.max(a.distance,b.distance)
     const eye=center.addScaledVector(side,a.offset(d)).addScaledVector(up,b.offset(d)).addScaledVector(back,d)
-    return {eye,yaw,angle,range:(eye.y-DECK)/back.y,fov}
+    return {eye,yaw,angle,range:d,fov}
   }
   private back(yaw:number,angle:number) {
     return vec(Math.sin(yaw)*Math.cos(angle),Math.sin(angle),Math.cos(yaw)*Math.cos(angle))
@@ -96,18 +246,25 @@ export class Navigation {
     this.dirty=true
     this.changed()
   }
-  visit(p?:Place,animated=true) {
+  visit(p?:Place,animated=true,closeup:boolean|string=false) {
+    const sameObject=!!p&&p===this.selected&&this.closeup
+    const insidePavilion=p?.id==='pavilion'&&this.selected===p&&(this.closeup||!!closeup)
     this.selected=p
+    this.detail=typeof closeup==='string'&&closeup!==p?.detail?.slug
+      ?p?.detail?.parts?.find(v=>v.slug===closeup):closeup?p?.detail:undefined
     this.walking=false
     this.returnView=undefined
     this.preset=true
     this.stopControls()
     const to=this.aerial(p)
     const distance=this.pose.eye.distanceTo(to.eye)
-    this.startFlight(to,animated&&distance>.01?clamp(860+distance*1.17,1010,1820):0)
+    const nearby=sameObject&&this.closeup&&distance<20
+    const duration=nearby?720:clamp(860+distance*1.17,1010,1820)
+    this.startFlight(to,animated&&distance>.01?duration:0,insidePavilion?0:nearby?distance*.085:undefined)
   }
   locate(x:number,z:number,range=185) {
     this.walking=false
+    this.detail=undefined
     this.selected=undefined
     this.returnView=undefined
     this.preset=false
@@ -116,11 +273,12 @@ export class Navigation {
     const center=vec(x,this.relief.height(x,z)+5,z)
     this.startFlight({eye:center.addScaledVector(this.back(yaw,angle),range),range,angle,yaw,fov:39})
   }
-  toggleWalk(point?:Place,animated=true,start?:Pick<Place,'walk'|'face'|'pitch'|'walkFov'>) {
+  toggleWalk(point?:Place,animated=true,start?:DetailView['start']) {
     this.stopControls()
     if(this.walking) {
       this.walking=false
       this.selected=this.returnView?.point
+      this.detail=this.returnView?.detail
       this.preset=this.returnView?.preset??true
       this.startFlight(this.preset?this.aerial(this.selected):this.returnView!.pose,animated?1040:0)
       this.returnView=undefined
@@ -148,18 +306,30 @@ export class Navigation {
     if(entry)[x,z]=entry.walk
     const h=this.surface.floor(x,z)
     if(h===null)return
-    this.returnView={pose:view,point:this.selected,preset:this.preset}
+    this.returnView={pose:view,point:this.selected,preset:this.preset,detail:this.detail}
+    this.detail=undefined
     this.walking=true
     this.selected=point
     const yaw=entry?Math.atan2(x-entry.face[0],z-entry.face[1]):view.yaw
-    this.startFlight({eye:vec(x,h+1.69,z),yaw,angle:-(entry?.pitch??3)*RAD,range:0,fov:entry?.walkFov??64},animated?1310:0)
+    let fov=entry?.walkFov??64
+    if(entry?.walkSpan){
+      // Leave the visitor at the same spot. On portrait screens widen
+      // the lens just enough to see both ends of a plaque or doorway.
+      const d=Math.hypot(x-entry.face[0],z-entry.face[1])
+      fov=clamp(Math.atan2(entry.walkSpan,2*d*this.camera.aspect)*2/RAD,fov,this.walkLimit())
+    }
+    this.startFlight({eye:vec(x,h+1.69,z),yaw,angle:-(entry?.pitch??3)*RAD,range:0,fov},animated?1310:0)
   }
   private apply(){
-    const {eye,yaw,angle,range,fov}=this.pose
+    const {eye,yaw,angle,range,fov,shiftX=0,shiftY=0}=this.pose
     this.camera.position.copy(eye)
     this.camera.fov=fov
     this.camera.rotation.set(-angle,yaw,0,'YXZ')
-    this.camera.updateProjectionMatrix()
+    if(shiftX||shiftY){
+      const a=this.camera.aspect
+      this.camera.setViewOffset(a,1,shiftX*a/2,-shiftY/2,a,1)
+    }else if(this.camera.view?.enabled)this.camera.clearViewOffset()
+    else this.camera.updateProjectionMatrix()
     this.camera.updateMatrixWorld()
     this.focused.copy(eye).addScaledVector(this.back(yaw,angle),-range)
   }
@@ -169,19 +339,22 @@ export class Navigation {
     const back=this.back(prev.yaw,prev.angle)
     const center=prev.eye.clone().addScaledVector(back,-prev.range)
     prev.yaw=yaw
-    prev.range=clamp(range,13,1420)
-    const minAngle=Math.asin(clamp((this.relief.height(center.x,center.z)+4-center.y)/prev.range,-.35,.99))
-    prev.angle=clamp(angle,Math.max(.044,minAngle),1.515)
+    const stone=this.closeup&&this.selected?.id==='kunpeng'
+    prev.range=clamp(range,this.detail?.minRange??13,1420)
+    const clearance=this.detail?.slug==='stele'?1.08:4
+    const minAngle=Math.asin(clamp((this.relief.height(center.x,center.z)+clearance-center.y)/prev.range,-.35,.99))
+    prev.angle=clamp(angle,Math.max(stone?-.35:.044,minAngle),1.515)
     prev.eye=center.addScaledVector(this.back(yaw,prev.angle),prev.range)
-    const min=this.relief.height(prev.eye.x,prev.eye.z)+3
+    const min=this.relief.height(prev.eye.x,prev.eye.z)+Math.min(3,clearance)
     if(prev.eye.y<min)prev.eye.y=min
   }
   private translate(dx:number,dz:number) {
     const pose=this.pose, s=Math.sin(pose.yaw),c=Math.cos(pose.yaw)
     const x=c*dx+s*dz,z=c*dz-s*dx
     if(this.walking){
-      const [wx,wz]=this.surface.move([pose.eye.x,pose.eye.z],x,z)
-      const y=this.surface.floor(wx,wz)
+      const ground=pose.eye.y-1.69
+      const [wx,wz]=this.surface.move([pose.eye.x,pose.eye.z],x,z,ground)
+      const y=this.surface.floor(wx,wz,ground)
       if (y!=null) pose.eye.set(wx,y+1.69,wz)
     }else{
       this.preset=false
@@ -203,10 +376,15 @@ export class Navigation {
     } else this.orbit(this.pose.yaw-dx*.0053,this.pose.angle+dy*.0042,this.pose.range)
     this.dirty=true
   }
+  // Keep the same horizontal view as a 1:2 phone on taller screens.
+  // Bound the vertical angle so that the top and bottom stay readable.
+  private walkLimit(){
+    return clamp(2*Math.atan(.5*Math.tan(83*RAD/2)/this.camera.aspect)/RAD,83,93)
+  }
   zoom(factor:number) {
     if(this.flight||!this.enabled)return
     this.autoWalk=false
-    if(this.walking)this.pose.fov=clamp(this.pose.fov*factor,38,83)
+    if(this.walking)this.pose.fov=clamp(this.pose.fov*factor,38,this.walkLimit())
     else this.orbit(this.pose.yaw,this.pose.angle,this.pose.range*factor)
     this.dirty=true
     this.deadline=performance.now()+110
@@ -241,6 +419,8 @@ export class Navigation {
     const end=route.pts.at(-1)!
     if(Math.hypot(x-end[0],z-end[1])>.2||this.onTrail)return
     switch(id){
+      case 'villas':return {name:'周恩来旧居 · 第 19 栋'}
+      case 'science':return {name:'老理学院 · 科学会堂'}
       case 'library':return {name:'樱顶'}
       case 'kunpeng':return {name:'老斋舍',next:place('dorm')}
       case 'gate':return {name:'自强大道',next:place('ziqiang')}
@@ -258,6 +438,10 @@ export class Navigation {
     const route=pathFrom(this.selected?.id)
     if(!route)return Math.abs(x)<2.4&&z>22.02&&z<95
     const pos=route.near(x,z)
+    if(route===scienceWalk&&pos.distance<2.1){
+      const h=this.surface.floor(...route.point(pos.s))
+      if(h===null||Math.abs(h+1.69-this.pose.eye.y)>1.121)return false
+    }
     return pos.distance<2.1&&pos.s<route.length-.05
   }
   toggleTrail() {
@@ -289,6 +473,8 @@ export class Navigation {
     p.angle=lerp(p.angle,-pitch*RAD,ease)
     p.fov=lerp(p.fov,64,ease)
     const slow=route===kunpengWalk?2.65*(1-smooth(27,39,s)):
+      route===enlaiWalk?1.416+.91*(1-smooth(3,8,s)):
+      route===scienceWalk?.936+.748*smooth(31,42,s):
       route===terraceWalk?1.04:route===libraryWalk?2.52*smooth(22,43,s)*(1-smooth(59,83,s)):
       route===pierWalk?.82+.86*(1-smooth(0,8,s)):0
     const next=Math.min(route.length,s+dt*(4.5-slow-1.38*smooth(route.length-16,route.length,s)))
@@ -393,7 +579,7 @@ export class Navigation {
     canvas.addEventListener('pointercancel',finish)
     canvas.addEventListener('lostpointercapture',finish)
     window.addEventListener('keydown',e=>{
-      if(!this.enabled||!keyCodes.includes(e.code)||e.altKey||e.metaKey||e.ctrlKey)return
+      if(e.target instanceof HTMLSelectElement||!this.enabled||!keyCodes.includes(e.code)||e.altKey||e.metaKey||e.ctrlKey)return
       e.preventDefault()
       this.autoWalk=false
       this.keys.add(e.code)
@@ -407,7 +593,8 @@ export class Navigation {
    * interaction; idle scenes do not continuously consume CPU or GPU time.
    */
   advance(now:number): boolean | null {
-    const dt=clamp((now-this.prev)/1000,0,.16)
+    const elapsed=(now-this.prev)/1000
+    const dt=clamp(elapsed,0,.16)
     this.prev=now
     if(this.flight) {
       const f=this.flight,a=f.from,b=f.to
@@ -418,6 +605,7 @@ export class Navigation {
         yaw:a.yaw+heading(a.yaw,b.yaw)*t,
         angle:lerp(a.angle,b.angle,t)+.37*smooth(0,70,lift),
         fov:lerp(a.fov,b.fov,t),range:lerp(a.range,b.range,t)+lift,
+        shiftX:lerp(a.shiftX??0,b.shiftX??0,t),shiftY:lerp(a.shiftY??0,b.shiftY??0,t),
       }
       if(t>=1) {
         this.flight=undefined
@@ -426,7 +614,12 @@ export class Navigation {
       }
       this.dirty=true
     } else if(this.enabled&&this.autoWalk&&this.onTrail&&!this.joystick[0]&&!this.joystick[1]){
-      this.followTrail(dt)
+      // Software rendering can take more than 160 ms at the carved stone
+      // and under the arches. Keep the walking pace through a slow frame,
+      // testing short steps at bends. Never catch up a suspended tab.
+      const span=elapsed>=1?dt:clamp(elapsed,0,.48)
+      const steps=Math.ceil(span/.08)
+      for(let i=0;i<steps&&this.autoWalk;i++)this.followTrail(span/steps)
     } else if(this.enabled) {
       this.autoWalk=false
       const held=(k:string)=>+this.keys.has(k)

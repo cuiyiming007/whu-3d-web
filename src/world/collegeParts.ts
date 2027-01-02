@@ -17,7 +17,7 @@ export type Context={ m:Model,site:College,data:CampusData }
 
 /** Extrude a mapped footprint around its actual light wells. Window grids are
  * shaded at every distance. Near the building the projecting masonry has depth. */
-function floorplate(m:Model,plan:V2[],holes:V2[][],style:Facade) {
+export function floorplate(m:Model,plan:V2[],holes:V2[][],style:Facade) {
   const {floors,pitch=3.86,bay=3.3,material=chalk,stone=trim,cap=limestone,
     fins=2,plinth=.82,parapet=.8,glazing=Skin.academic}=style
   const top=plinth+floors*pitch
